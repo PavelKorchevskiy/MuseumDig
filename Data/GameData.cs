@@ -329,6 +329,7 @@ public static class GameData
         _locations["undoria"] = new LocationDefinition
         {
             Id = "undoria", DisplayName = "Undoria Geopark", Description = "Ulyanovsk, Russia. Jurassic sea fossils on the Volga.",
+            TileSet = "beach",
             UnlockCost = 1500, RequiredPlayerLevel = 3, GridWidth = 4, GridHeight = 4, BaseTileHp = 5, TileHpGrowthPerRow = 1.20f,
             LootTable = new List<LootEntry>()
             {

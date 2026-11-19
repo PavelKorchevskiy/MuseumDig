@@ -33,6 +33,10 @@ public partial class DigSiteBackground : Node
 
                 var bgTile = CreateBackgroundTile(gx, gy, gridWidth, gridHeight);
                 _parent.AddChild(bgTile);
+
+                // Высокий объект (дерево) поверх клетки — только за полем
+                var prop = CreateTallProp(gx, gy, gridWidth, gridHeight, bgTile);
+                if (prop != null) _parent.AddChild(prop);
             }
         }
 
@@ -54,8 +58,7 @@ public partial class DigSiteBackground : Node
         var sprite = new Sprite2D();
         sprite.ZIndex = gx + gy;
 
-        // Вариант выбирается среди всех back_N, которые есть в наборе
-        string path = DigTileSet.Variant(_tileSet, "back", HashCoordinates(gx, gy, 100));
+        string path = PickBackgroundTile(gx, gy, gridWidth, gridHeight);
         
         if (ResourceLoader.Exists(path))
         {
@@ -84,6 +87,84 @@ public partial class DigSiteBackground : Node
         {
             sprite.Modulate = new Color(1f, 1f, 1f, 1f);
         }
+
+        return sprite;
+    }
+
+    // ===== ЧТО СТОИТ НА ФОНОВОЙ КЛЕТКЕ =====
+    //
+    // Всё зависит от того, какие файлы есть в наборе тайлов локации:
+    //   back_N    — обычный фон (кусты, камни), есть у всех наборов;
+    //   tree_N    — высокие объекты (деревья), картинка выше тайла; ставятся
+    //               только ЗА полем, чтобы не закрывать плитки и рабочих;
+    //   water_N, shallow_N, shore_N — море с одной дальней стороны поля:
+    //               мокрый песок -> мелководье -> глубокая вода.
+    // Если таких файлов в наборе нет, фон выглядит как раньше.
+
+    // Доля дальних клеток, на которых растёт дерево
+    private const int TreeChancePercent = 40;
+    // Насколько основание дерева опущено ниже центра верхней грани клетки (px)
+    private const float TreeFootOffset = 10f;
+
+    /// <summary>Клетка за полем (сверху экрана): то, что на ней стоит, поле не закрывает.</summary>
+    private static bool IsBehindField(int gx, int gy) => gx < 0 || gy < 0;
+
+    /// <summary>
+    /// Расстояние в сторону моря (дальняя правая сторона, gy &lt; 0): 0 — не море,
+    /// 1 — ряд с забором, 2 — мокрый песок, 3 — мелководье, 4+ — глубокая вода.
+    /// </summary>
+    private int SeaDistance(int gy)
+    {
+        if (DigTileSet.Count(_tileSet, "water") == 0) return 0;
+        return gy < 0 ? -gy : 0;
+    }
+
+    private bool HasTreeAt(int gx, int gy, int gridWidth, int gridHeight)
+    {
+        if (DigTileSet.Count(_tileSet, "tree") == 0) return false;
+        if (!IsBehindField(gx, gy)) return false;
+        if (SeaDistance(gy) >= 2) return false;                             // в воде деревья не растут
+        if (GetRingDistance(gx, gy, gridWidth, gridHeight) < 2) return false; // ряд с забором оставляем чистым
+        return HashCoordinates(gx, gy, 400) % 100 < TreeChancePercent;
+    }
+
+    private string PickBackgroundTile(int gx, int gy, int gridWidth, int gridHeight)
+    {
+        int hash = HashCoordinates(gx, gy, 100);
+
+        int sea = SeaDistance(gy);
+        if (sea >= 4) return DigTileSet.Variant(_tileSet, "water", hash);
+        if (sea == 3) return DigTileSet.Variant(_tileSet, DigTileSet.Count(_tileSet, "shallow") > 0 ? "shallow" : "water", hash);
+        if (sea == 2 && DigTileSet.Count(_tileSet, "shore") > 0) return DigTileSet.Variant(_tileSet, "shore", hash);
+
+        // Под деревом — ровная земля, а не тайл с кустами и камнями
+        if (HasTreeAt(gx, gy, gridWidth, gridHeight)) return DigTileSet.Variant(_tileSet, "intact", hash);
+
+        // Вариант выбирается среди всех back_N, которые есть в наборе
+        return DigTileSet.Variant(_tileSet, "back", hash);
+    }
+
+    /// <summary>
+    /// Дерево на фоновой клетке. Картинка может быть любой высоты: её низ
+    /// ставится на середину верхней грани клетки.
+    /// </summary>
+    private Sprite2D CreateTallProp(int gx, int gy, int gridWidth, int gridHeight, Sprite2D groundTile)
+    {
+        if (!HasTreeAt(gx, gy, gridWidth, gridHeight)) return null;
+
+        string path = DigTileSet.Variant(_tileSet, "tree", HashCoordinates(gx, gy, 500));
+        if (!ResourceLoader.Exists(path)) return null;
+
+        var texture = GD.Load<Texture2D>(path);
+        var sprite = new Sprite2D();
+        sprite.Texture = texture;
+        sprite.ZIndex = groundTile.ZIndex;       // добавлен позже тайла — рисуется поверх него
+        sprite.Modulate = groundTile.Modulate;   // то же затухание к краям, что у земли
+        sprite.FlipH = HashCoordinates(gx, gy, 600) % 2 == 0; // немного разнообразия
+
+        // Центр верхней грани клетки: у тайла 128x128 со стенкой 40 px это 20 px выше центра холста
+        Vector2 topFaceCenter = groundTile.Position + new Vector2(0f, -20f);
+        sprite.Position = topFaceCenter + new Vector2(0f, TreeFootOffset - texture.GetHeight() / 2f);
 
         return sprite;
     }
