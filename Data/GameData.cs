@@ -289,6 +289,7 @@ public static class GameData
         _locations["canada"] = new LocationDefinition
         {
             Id = "canada", DisplayName = "Canada (Alberta)", Description = "Dinosaur Provincial Park. Land of horned giants.",
+            TileSet = "autumn",
             UnlockCost = 0, RequiredPlayerLevel = 1, GridWidth = 3, GridHeight = 4,
             // BaseTileHp = 1 -> стадия плитки копается ~6 секунд (скорость копателя 10/60 HP в секунду)
             BaseTileHp = 1, TileHpGrowthPerRow = 1.15f,
@@ -380,6 +381,7 @@ public static class GameData
     _locations["morrison"] = new LocationDefinition
 {
     Id = "morrison", 
+    TileSet = "steppe",
     DisplayName = "Morrison Formation", 
     Description = "Colorado & Utah, USA. Late Jurassic period. One of the richest dinosaur fossil sites in the world.",
     UnlockCost = 5000, 

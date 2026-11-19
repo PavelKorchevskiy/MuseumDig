@@ -189,13 +189,23 @@ public partial class DiggingUI : Control
         icon.MouseFilter = MouseFilterEnum.Ignore;
 
         var toolIcon = new ToolIcon { Rect = icon, Fps = fps };
-        for (int i = 1; i <= ToolFrameCount; i++)
+        if (tool == WorkerType.Excavator)
         {
-            string framePath = $"{framesFolder}/1_{i}.png";
-            if (ResourceLoader.Exists(framePath))
+            for (int i = 1; i <= ToolFrameCount; i++)
             {
-                toolIcon.Frames.Add(GD.Load<Texture2D>(framePath));
+                string framePath = $"{framesFolder}/1_{i}.png";
+                if (ResourceLoader.Exists(framePath))
+                {
+                    toolIcon.Frames.Add(GD.Load<Texture2D>(framePath));
+                }
             }
+        }
+        else
+        {
+            // Первый набор анимации рабочего — в цвете грунта текущей локации
+            string worker = tool == WorkerType.Digger ? WorkerAnimations.Digger : WorkerAnimations.Extractor;
+            string tileSet = DigTileSet.ForLocation(LocationSystem.Instance?.GetActiveLocation()?.Id);
+            toolIcon.Frames.AddRange(WorkerAnimations.Frames(worker, tileSet, 1));
         }
 
         if (toolIcon.Frames.Count > 0)

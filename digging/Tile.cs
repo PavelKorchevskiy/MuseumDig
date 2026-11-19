@@ -670,36 +670,28 @@ public partial class Tile : Panel
         return "res://icon.svg";
     }
 
+    // Какой набор анимации загружен в спрайт рабочего (чтобы не грузить заново)
+    private string _loadedDiggerKey = "";
+    private string _loadedExtractorKey = "";
+
     private void LoadDiggerAnimation()
     {
-        var spriteFrames = _diggerSprite.SpriteFrames;
-        if (spriteFrames.GetFrameCount("digging") >= 8) return;
+        int set = WorkerAnimations.PickSet(WorkerAnimations.Digger, _tileSet, HashCoordinates(GridPosition.X, GridPosition.Y, 7));
+        string key = $"{_tileSet}|{set}";
+        if (_loadedDiggerKey == key) return;
 
-        spriteFrames.Clear("digging");
-        for (int i = 1; i <= 8; i++)
-        {
-            string framePath = $"res://assets/dig/digger/1_{i}.png";
-            if (ResourceLoader.Exists(framePath))
-            {
-                spriteFrames.AddFrame("digging", GD.Load<Texture2D>(framePath));
-            }
-        }
+        WorkerAnimations.Fill(_diggerSprite.SpriteFrames, "digging", WorkerAnimations.Digger, _tileSet, set);
+        _loadedDiggerKey = key;
     }
 
     private void LoadExtractorAnimation()
     {
-        var spriteFrames = _extractorSprite.SpriteFrames;
-        if (spriteFrames.GetFrameCount("extracting") >= 8) return;
+        int set = WorkerAnimations.PickSet(WorkerAnimations.Extractor, _tileSet, HashCoordinates(GridPosition.X, GridPosition.Y, 8));
+        string key = $"{_tileSet}|{set}";
+        if (_loadedExtractorKey == key) return;
 
-        spriteFrames.Clear("extracting");
-        for (int i = 1; i <= 8; i++)
-        {
-            string framePath = $"res://assets/dig/extracter/1_{i}.png";
-            if (ResourceLoader.Exists(framePath))
-            {
-                spriteFrames.AddFrame("extracting", GD.Load<Texture2D>(framePath));
-            }
-        }
+        WorkerAnimations.Fill(_extractorSprite.SpriteFrames, "extracting", WorkerAnimations.Extractor, _tileSet, set);
+        _loadedExtractorKey = key;
     }
 
         private void LoadBulldozerAnimation()

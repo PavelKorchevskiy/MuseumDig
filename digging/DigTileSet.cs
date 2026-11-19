@@ -28,6 +28,7 @@ public static class DigTileSet
     /// <summary>Набор тайлов локации ("" — набор по умолчанию).</summary>
     public static string ForLocation(string locationId)
     {
+        if (string.IsNullOrEmpty(locationId)) return "";
         return GameData.GetLocation(locationId)?.TileSet ?? "";
     }
 
