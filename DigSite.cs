@@ -150,6 +150,8 @@ public partial class DigSite : Node2D
     {
         float dt = (float)delta;
 
+        CheckCompletion(dt);
+
         // === Движение камеры клавиатурой (удобство на ПК, на мобиле не используется) ===
         Vector2 moveDirection = Vector2.Zero;
 
@@ -199,7 +201,7 @@ public partial class DigSite : Node2D
                 return;
         }
 
-        if (@event is InputEventMouseButton wheel && wheel.Pressed)
+        if (@event is InputEventMouseButton wheel && wheel.Pressed && !_completionStarted)
         {
             if (wheel.ButtonIndex == MouseButton.WheelUp)
             {
@@ -263,7 +265,8 @@ public partial class DigSite : Node2D
         _pointerDown = true;
         // Во время обучения камера раскопок не двигается: игрок нажимает
         // только подсвеченное, а подсветка привязана к положению плиток.
-        _panActive = !TutorialSystem.Instance.BlocksWorld;
+        // Пока открыты итоги раскопок, камера стоит на месте
+        _panActive = !TutorialSystem.Instance.BlocksWorld && !_completionStarted;
         _pressPos = position;
         _travelPx = 0f;
         _gestureWasTap = true;
@@ -447,7 +450,8 @@ public partial class DigSite : Node2D
                         Amount = data.LootAmount,
                         RevealedAtStage = data.LootRevealedAtStage,
                         IsBone = data.LootIsBone,
-                        Collected = data.LootCollected
+                        Collected = data.LootCollected,
+                        WasNew = data.LootWasNew
                     };
                 }
                 // Если в сохранении лута нет — он и так null (rollLoot:false)
@@ -531,7 +535,8 @@ public partial class DigSite : Node2D
                     LootRevealedAtStage = tile._loot?.RevealedAtStage ?? TileStage.Intact,
                     LootIsBone = tile._loot?.IsBone ?? false,
                     LootCollected = tile._loot?.Collected ?? false,
-                    LootRolled = tile.LootRolled
+                    LootRolled = tile.LootRolled,
+                    LootWasNew = tile._loot?.WasNew ?? false
                 };
             }
         }
@@ -595,11 +600,16 @@ public partial class DigSite : Node2D
     /// </summary>
     /// <param name="screenFrom">Центр находки в координатах экрана.</param>
     /// <param name="screenSize">Её размер на экране в пикселях.</param>
-    public void PlayLootFlyAnimation(Texture2D texture, Vector2 screenFrom, float screenSize, string resourceId)
+    /// <param name="isFinal">Последняя находка поля: летит замедленно, после неё — итоги.</param>
+    public void PlayLootFlyAnimation(Texture2D texture, Vector2 screenFrom, float screenSize, string resourceId,
+        bool isFinal = false)
     {
+        if (isFinal) _completionStarted = true; // итоги откроет сама анимация, а не опрос
+
         if (_topUI == null || _lootSummaryBar == null || texture == null)
         {
             RefreshLootSummary();
+            if (isFinal) ShowCompletion(0.4f);
             return;
         }
 
@@ -608,7 +618,88 @@ public partial class DigSite : Node2D
         {
             RefreshLootSummary();
             _lootSummaryBar.Pulse(resourceId);
-        });
+            if (isFinal) ShowCompletion(0.5f);
+        }, slow: isFinal);
+    }
+
+    // ===== ЗАВЕРШЕНИЕ РАСКОПОК =====
+
+    private bool _completionStarted = false;
+    private float _completionCheckTimer = 0f;
+    private const float CompletionCheckInterval = 0.25f;
+
+    /// <summary>
+    /// Поле пройдено: все плитки раскопаны до конца, все находки собраны.
+    /// </summary>
+    public bool IsFieldComplete()
+    {
+        bool anyTile = false;
+        foreach (var child in GetChildren())
+        {
+            if (child is not Tile tile) continue;
+            anyTile = true;
+            if (tile.Stage != TileStage.FullyDug) return false;
+            if (tile._loot != null && !tile._loot.Collected) return false;
+        }
+        return anyTile;
+    }
+
+    /// <summary>
+    /// Опрос на случай, когда последней была пустая плитка (или поле дорылось,
+    /// пока игрок был в музее): тогда замедленной находки нет, сразу итоги.
+    /// </summary>
+    private void CheckCompletion(float dt)
+    {
+        if (_completionStarted) return;
+        _completionCheckTimer -= dt;
+        if (_completionCheckTimer > 0f) return;
+        _completionCheckTimer = CompletionCheckInterval;
+
+        // Во время основного обучения поле не завершаем (там свой сценарий)
+        if (TutorialSystem.Instance.ControlsLoot) return;
+        if (!IsFieldComplete()) return;
+
+        _completionStarted = true;
+        ShowCompletion(0.6f);
+    }
+
+    private async void ShowCompletion(float delay)
+    {
+        if (delay > 0f)
+        {
+            await ToSignal(GetTree().CreateTimer(delay), SceneTreeTimer.SignalName.Timeout);
+        }
+        if (!IsInsideTree()) return;
+
+        DiggingUI.Instance?.ClearSelection();
+
+        var window = new DigCompleteUI();
+        AddChild(window);
+        window.Open(CollectSessionResults());
+        GD.Print("[DigSite] 🏁 Раскопки завершены");
+    }
+
+    /// <summary>Все собранные на поле находки: количество, кость ли, впервые ли получена.</summary>
+    private List<DigCompleteUI.Entry> CollectSessionResults()
+    {
+        var byId = new Dictionary<string, DigCompleteUI.Entry>();
+        var order = new List<string>();
+        foreach (var child in GetChildren())
+        {
+            if (child is not Tile tile || tile._loot == null || !tile._loot.Collected) continue;
+            var loot = tile._loot;
+            if (!byId.TryGetValue(loot.ResourceId, out var entry))
+            {
+                entry = new DigCompleteUI.Entry { ResourceId = loot.ResourceId, IsBone = loot.IsBone };
+                byId[loot.ResourceId] = entry;
+                order.Add(loot.ResourceId);
+            }
+            entry.Amount += loot.Amount;
+            entry.IsNew |= loot.WasNew;
+        }
+        var result = new List<DigCompleteUI.Entry>();
+        foreach (var id in order) result.Add(byId[id]);
+        return result;
     }
 
     public override void _ExitTree()

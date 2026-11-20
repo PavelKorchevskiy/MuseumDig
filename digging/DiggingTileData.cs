@@ -37,4 +37,7 @@ public class DiggingTileData
     /// обучения, его не получают (находки там зашиты) — после обучения лут
     /// для нетронутых плиток досчитывается один раз (см. DigSite).
     public bool LootRolled { get; set; } = false;
+
+    /// Находка при сборе оказалась впервые полученной (NEW в итогах раскопок)
+    public bool LootWasNew { get; set; } = false;
 }

@@ -17,7 +17,7 @@ public partial class MuseumShopUI : CanvasLayer
 
     private Button _tabFurnitureBtn;
     private Button _tabTicketsBtn;
-    private ShopTab _currentTab = ShopTab.Furniture;
+    private ShopTab _currentTab = ShopTab.Tickets;
 
     private Button _closeButton;
 
@@ -126,7 +126,7 @@ public partial class MuseumShopUI : CanvasLayer
         // Заполняем оба списка один раз; переключение вкладок только показывает/скрывает
         PopulateFurnitureList();
         PopulateTicketsList();
-        SwitchTab(ShopTab.Furniture);
+        SwitchTab(ShopTab.Tickets);
 
         // === Красная кнопка закрытия с крестиком (в самом низу) ===
         var closeRow = new HBoxContainer();
@@ -180,6 +180,13 @@ public partial class MuseumShopUI : CanvasLayer
     public override void _ExitTree()
     {
         if (Current == this) Current = null;
+    }
+
+    /// <summary>Открыть магазин. Вкладка по умолчанию — билеты.</summary>
+    public void Open()
+    {
+        SwitchTab(ShopTab.Tickets);
+        Visible = true;
     }
 
     public void ShowFurnitureTab() => SwitchTab(ShopTab.Furniture);

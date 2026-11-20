@@ -118,6 +118,9 @@ private OfflineIncomeUI _offlineIncomeUI;
         }
     }
 
+    /// <summary>Открыть инвентарь на вкладке билетов при следующем входе в музей.</summary>
+    public static bool OpenTicketsOnEnter = false;
+
     public override void _ExitTree()
     {
         // Запоминаем момент выхода со сцены музея — используется при следующем
@@ -136,6 +139,13 @@ private OfflineIncomeUI _offlineIncomeUI;
             // Обучение: при новой игре запускается здесь (сохранение к этому
             // моменту уже загружено или создано)
             TutorialSystem.Instance.OnSceneEntered(this, TutorialSystem.SceneMuseum);
+
+            // Пришли из итогов раскопок кнопкой "В музей" — сразу к билетам
+            if (OpenTicketsOnEnter)
+            {
+                OpenTicketsOnEnter = false;
+                InventoryUI.Instance?.SwitchToTicketsTab();
+            }
 
             int offlineIncome = SaveSystem.Instance?.ConsumePendingOfflineIncome() ?? 0;
             if (offlineIncome > 0)

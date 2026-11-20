@@ -14,15 +14,16 @@ public partial class InventorySystem : Node
         Instance = this;
     }
     
-        public void AddItem(string resourceId, int amount = 1)
+    /// <returns>true — предмет получен впервые за игру (см. ProgressSystem.RegisterDiscovery).</returns>
+    public bool AddItem(string resourceId, int amount = 1)
     {
-        if (amount <= 0) return;
+        if (amount <= 0) return false;
         
         var resource = GameData.GetResource(resourceId);
         if (resource == null)
         {
             GD.PrintErr($"[Inventory] Unknown resource: {resourceId}");
-            return;
+            return false;
         }
         
         if (_items.ContainsKey(resourceId))
@@ -35,9 +36,10 @@ public partial class InventorySystem : Node
         }
         
         // === ЕДИНАЯ ТОЧКА: Сообщаем системе прогресса о получении предмета ===
-        ProgressSystem.Instance.RegisterDiscovery(resourceId);
+        bool isNew = ProgressSystem.Instance.RegisterDiscovery(resourceId);
         
         SaveSystem.Instance?.MarkDirty();
+        return isNew;
     }
     
     public FoundItem GetItem(string resourceId)

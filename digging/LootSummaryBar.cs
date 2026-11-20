@@ -175,7 +175,7 @@ public partial class LootSummaryBar : HBoxContainer
         }
     }
 
-    private string GetIconPath(string resourceId)
+    public static string GetIconPath(string resourceId)
     {
         var resource = GameData.GetResource(resourceId);
 

@@ -346,8 +346,8 @@ public partial class Tile : Panel
         float flySize = flyTexture != null ? flyTexture.GetWidth() * onScreen.Scale.X : 48f;
         string resourceId = _loot.ResourceId;
 
-        InventorySystem.Instance.AddItem(_loot.ResourceId, _loot.Amount);
-        GD.Print($"[Tile] ✅ Собрана находка: {_loot.ResourceId} x{_loot.Amount}");
+        _loot.WasNew = InventorySystem.Instance.AddItem(_loot.ResourceId, _loot.Amount);
+        GD.Print($"[Tile] ✅ Собрана находка: {_loot.ResourceId} x{_loot.Amount}{(_loot.WasNew ? " (NEW)" : "")}");
 
         if (_loot.IsBone) QuestSystem.Instance.OnBoneExtracted(); // кость попала на склад
 
@@ -361,7 +361,8 @@ public partial class Tile : Panel
 
         // Счётчик в плашке обновится, когда находка до неё долетит
         var digSite = GetParent() as DigSite;
-        digSite?.PlayLootFlyAnimation(flyTexture, onScreen.Origin, flySize, resourceId);
+        digSite?.PlayLootFlyAnimation(flyTexture, onScreen.Origin, flySize, resourceId,
+            isFinal: !TutorialSystem.Instance.ControlsLoot && digSite.IsFieldComplete());
     }
 
     // ===== ЭКСКАВАТОР =====

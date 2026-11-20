@@ -92,7 +92,7 @@ var (smallSize, largeSize, spacing) = CalculateButtonSizes();
                 var uiLayer = museum.GetNodeOrNull<CanvasLayer>("UI");
                 var shopUI = uiLayer?.GetNodeOrNull<MuseumShopUI>("MuseumShop");
                 if (shopUI != null) 
-                    shopUI.Visible = true;
+                    shopUI.Open();
                 else
                     GD.PrintErr("[BottomBar] MuseumShopUI не найден!");
             }

@@ -24,7 +24,8 @@ public class ProgressSystem
     /// <summary>
     /// Регистрирует первое получение предмета. Если предмет новый, начисляет очки навыков.
     /// </summary>
-    public void RegisterDiscovery(string resourceId)
+    /// <returns>true — предмет получен впервые (используется для пометки NEW).</returns>
+    public bool RegisterDiscovery(string resourceId)
     {
         var collection = GameData.GetCollection(resourceId);
         
@@ -46,6 +47,7 @@ public class ProgressSystem
                 SkillSystem.Instance.AddSkillPoints(points);
                 GD.Print($"[Progress] 🎉 Открыт новый скелет: {collection.DisplayName} (+{points} очков)");
                 SaveSystem.Instance?.MarkDirty();
+                return true;
             }
         }
         else
@@ -56,8 +58,10 @@ public class ProgressSystem
                 SkillSystem.Instance.AddSkillPoints(1);
                 GD.Print($"[Progress] 🔍 Открыта новая находка: {resourceId} (+1 очко)");
                 SaveSystem.Instance?.MarkDirty();
+                return true;
             }
         }
+        return false;
     }
 
     // ===== МЕТОДЫ ДЛЯ UI ВКЛАДОК "ПРОГРЕСС" =====

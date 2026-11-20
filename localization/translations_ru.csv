@@ -242,3 +242,10 @@ tutorial.guide.11,"Dig site, finds. Anything glowing gold can be picked up with 
 tutorial.guide.12,Happy digging!,Удачных раскопок!
 tutorial.main.back_to_dig,Let's go back to the dig site.,Вернёмся на раскопки.
 tutorial.main.wait,Let's wait for the diggers to finish.,"Подождём, пока копатели закончат."
+ui.dig_complete.title,Excavation complete!,Раскопки завершены!
+ui.dig_complete.bones,Bones,Кости
+ui.dig_complete.findings,Finds,Находки
+ui.dig_complete.nothing,Nothing was found this time,В этот раз ничего не нашлось
+ui.dig_complete.to_museum,To the museum,В музей
+ui.badge.new,NEW,NEW
+ui.inventory.to_shop,To the shop,В магазин

@@ -232,8 +232,17 @@ public partial class DigSiteUI : CanvasLayer
     /// плашку находок, уменьшаясь до размера ячейки. Рисуется на этом же
     /// CanvasLayer, поэтому координаты — экранные, камера на неё не влияет.
     /// </summary>
-    public void FlyToLootBar(Texture2D texture, Vector2 from, float startSize, Vector2 to, Action onArrive)
+    /// <param name="slow">Последняя находка поля: дольше висит в воздухе, сильнее
+    /// увеличивается, светится и медленно летит — момент завершения раскопок.</param>
+    public void FlyToLootBar(Texture2D texture, Vector2 from, float startSize, Vector2 to, Action onArrive,
+        bool slow = false)
     {
+        if (slow)
+        {
+            FlyToLootBarSlow(texture, from, startSize, to, onArrive);
+            return;
+        }
+
         const float endSize = 44f;
         startSize = Mathf.Clamp(startSize, 40f, 110f);
 
@@ -269,6 +278,74 @@ public partial class DigSiteUI : CanvasLayer
         tween.TweenCallback(Callable.From(() =>
         {
             icon.QueueFree();
+            onArrive?.Invoke();
+        }));
+    }
+
+    private void FlyToLootBarSlow(Texture2D texture, Vector2 from, float startSize, Vector2 to, Action onArrive)
+    {
+        const float endSize = 44f;
+        startSize = Mathf.Clamp(startSize, 48f, 110f);
+
+        // Мягкий золотой ореол за находкой
+        var halo = new ColorRect
+        {
+            Color = new Color(1f, 0.85f, 0.3f, 0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Size = new Vector2(startSize, startSize) * 1.6f,
+            ZIndex = 99
+        };
+        halo.PivotOffset = halo.Size / 2f;
+        halo.Position = from - halo.Size / 2f;
+        halo.Rotation = Mathf.Pi / 4f;
+        AddChild(halo);
+
+        var icon = new TextureRect
+        {
+            Texture = texture,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Size = new Vector2(startSize, startSize),
+            PivotOffset = new Vector2(startSize, startSize) / 2f,
+            ZIndex = 100
+        };
+        icon.Position = from - icon.Size / 2f;
+        AddChild(icon);
+
+        float endScale = endSize / startSize;
+        Vector2 liftPosition = icon.Position + new Vector2(0, -60f);
+        Vector2 endPosition = to - icon.Size / 2f;
+
+        var tween = icon.CreateTween();
+
+        // 1. Медленно поднимается и растёт, ореол разгорается
+        tween.TweenProperty(icon, "position", liftPosition, 0.55f)
+             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(icon, "scale", new Vector2(1.9f, 1.9f), 0.55f)
+             .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(halo, "position", liftPosition + icon.Size / 2f - halo.Size / 2f, 0.55f)
+             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(halo, "color:a", 0.45f, 0.55f);
+        tween.Parallel().TweenProperty(halo, "scale", new Vector2(1.5f, 1.5f), 0.55f);
+
+        // 2. Зависает и покачивается
+        tween.TweenProperty(icon, "rotation", 0.12f, 0.2f).SetTrans(Tween.TransitionType.Sine);
+        tween.Parallel().TweenProperty(halo, "rotation", Mathf.Pi / 4f + 0.6f, 0.6f);
+        tween.TweenProperty(icon, "rotation", -0.12f, 0.2f).SetTrans(Tween.TransitionType.Sine);
+        tween.TweenProperty(icon, "rotation", 0f, 0.2f).SetTrans(Tween.TransitionType.Sine);
+
+        // 3. Медленный полёт в плашку
+        tween.TweenProperty(icon, "position", endPosition, 1.0f)
+             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+        tween.Parallel().TweenProperty(icon, "scale", new Vector2(endScale, endScale), 1.0f)
+             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        tween.Parallel().TweenProperty(halo, "color:a", 0f, 0.4f);
+
+        tween.TweenCallback(Callable.From(() =>
+        {
+            icon.QueueFree();
+            halo.QueueFree();
             onArrive?.Invoke();
         }));
     }

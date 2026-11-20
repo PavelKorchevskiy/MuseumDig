@@ -621,6 +621,7 @@ public partial class InventoryUI : CanvasLayer
         {
             neededKeys.Add(emptyStateKey);
         }
+        neededKeys.Add(ShopButtonKey); // кнопку "В магазин" не пересоздаём на каждом обновлении
         
         RemoveCachedRows(neededKeys);
 
@@ -639,6 +640,7 @@ public partial class InventoryUI : CanvasLayer
                 _itemsList.AddChild(emptyLabel);
                 _rowCache[emptyStateKey] = emptyLabel;
             }
+            AddShopButtonRow(neededKeys);
             return;
         }
 
@@ -652,6 +654,46 @@ public partial class InventoryUI : CanvasLayer
             }
             UpdateTicketRow(_rowCache[item.ResourceId], item);
         }
+
+        AddShopButtonRow(neededKeys);
+    }
+
+    private const string ShopButtonKey = "__shop_button__";
+
+    /// <summary>
+    /// Кнопка "В магазин" под последним билетом (или под надписью "нет билетов").
+    /// Магазин есть только в музее — на раскопках кнопку не показываем.
+    /// </summary>
+    private void AddShopButtonRow(HashSet<string> neededKeys)
+    {
+        neededKeys.Add(ShopButtonKey);
+
+        if (!_rowCache.TryGetValue(ShopButtonKey, out var row) || !GodotObject.IsInstanceValid(row))
+        {
+            var holder = new MarginContainer();
+            holder.AddThemeConstantOverride("margin_top", 8);
+
+            var button = MobileUI.CreateButton(LocalizationManager.Tr("ui.inventory.to_shop"), MobileUI.PrimaryColor);
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            button.Pressed += OnToShopPressed;
+            holder.AddChild(button);
+
+            _itemsList.AddChild(holder);
+            _rowCache[ShopButtonKey] = holder;
+            row = holder;
+        }
+
+        var shop = MuseumShopUI.Current;
+        row.Visible = shop != null && GodotObject.IsInstanceValid(shop);
+        _itemsList.MoveChild(row, -1); // всегда последней строкой
+    }
+
+    private void OnToShopPressed()
+    {
+        var shop = MuseumShopUI.Current;
+        if (shop == null || !GodotObject.IsInstanceValid(shop)) return;
+        Visible = false;
+        shop.Open();
     }
 
     // ===== ВКЛАДКА 6: CONCRETIONS =====
