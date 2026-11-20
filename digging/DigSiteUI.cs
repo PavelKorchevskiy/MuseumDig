@@ -5,8 +5,13 @@ public partial class DigSiteUI : CanvasLayer
 {
     private Label _coinsLabel;
     private Label _locationLabel;
-    private HBoxContainer _mainHBox; // Верхняя строка (локация + находки + монеты)
+    private HBoxContainer _mainHBox; // Верхняя строка (локация + монеты)
     private Control _spacer;
+    private VBoxContainer _topColumn;  // Верхняя панель и под ней — плашка находок
+    private PanelContainer _topPanel;
+    private PanelContainer _lootPanel;
+    private ScrollContainer _lootScroll;
+    private LootSummaryBar _lootBar;
     private int _lastCoins = -1;
 
     public override void _Ready()
@@ -29,16 +34,29 @@ public partial class DigSiteUI : CanvasLayer
                 _coinsLabel.Text = $"{currentCoins} 🪙";
             }
         }
+
+        // Плашка находок видна, только когда что-то уже найдено
+        if (_lootPanel != null && _lootBar != null)
+        {
+            bool hasLoot = _lootBar.HasItems;
+            if (_lootPanel.Visible != hasLoot) _lootPanel.Visible = hasLoot;
+        }
     }
 
     private void CreateTopBar()
     {
+        // Колонка у верхнего края: сама панель, под ней плашка находок
+        _topColumn = new VBoxContainer();
+        _topColumn.AnchorLeft = 0;
+        _topColumn.AnchorRight = 1;
+        _topColumn.AnchorTop = 0;
+        _topColumn.OffsetBottom = 0;
+        _topColumn.AddThemeConstantOverride("separation", 0);
+        _topColumn.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(_topColumn);
+
         var topPanel = new PanelContainer();
-        topPanel.AnchorLeft = 0;
-        topPanel.AnchorRight = 1;
-        topPanel.AnchorTop = 0;
-        // Высота — по содержимому (одна строка): кнопка возврата переехала вниз экрана
-        topPanel.OffsetBottom = 0;
+        _topPanel = topPanel;
 
         var style = MobileUI.MakeStyle(MobileUI.PanelColor);
         style.CornerRadiusTopLeft = 0;
@@ -50,13 +68,13 @@ public partial class DigSiteUI : CanvasLayer
         style.ContentMarginTop = 10;
         style.ContentMarginBottom = 10;
         topPanel.AddThemeStyleboxOverride("panel", style);
-        AddChild(topPanel);
+        _topColumn.AddChild(topPanel);
 
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 8);
         topPanel.AddChild(rows);
 
-        // === Строка 1: локация + находки + монеты ===
+        // === Строка 1: локация + монеты ===
         _mainHBox = new HBoxContainer();
         _mainHBox.AddThemeConstantOverride("separation", 10);
         rows.AddChild(_mainHBox);
@@ -67,7 +85,7 @@ public partial class DigSiteUI : CanvasLayer
             MobileUI.BodyFontSize, MobileUI.TitleColor);
         _mainHBox.AddChild(_locationLabel);
 
-        // Основная распорка (LootSummaryBar встаёт перед ней, см. AddLootSummaryBar)
+        // Распорка между локацией и монетами
         _spacer = new Control();
         _spacer.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _mainHBox.AddChild(_spacer);
@@ -137,17 +155,76 @@ public partial class DigSiteUI : CanvasLayer
         AddChild(button);
     }
 
+    private const float LootStripHeight = 64f;
+
     /// <summary>
-    /// Вставляет панель находок справа от названия локации.
+    /// Отдельная плашка находок сразу под верхней панелью. Если находок больше,
+    /// чем влезает по ширине, её можно прокручивать пальцем по горизонтали.
     /// </summary>
     public void AddLootSummaryBar(LootSummaryBar lootBar)
     {
-        if (_mainHBox == null || _spacer == null) return;
+        if (_topColumn == null) return;
+        _lootBar = lootBar;
 
-        // Вставляем lootBar перед spacer (то есть справа от локации)
-        int spacerIndex = _spacer.GetIndex();
-        _mainHBox.AddChild(lootBar);
-        _mainHBox.MoveChild(lootBar, spacerIndex); // Перемещаем перед spacer
+        _lootPanel = new PanelContainer();
+        _lootPanel.Visible = false;
+        _lootPanel.MouseFilter = Control.MouseFilterEnum.Stop; // тапы не уходят в поле раскопок
+        var style = MobileUI.MakeStyle(new Color(MobileUI.PanelColor.R * 0.8f, MobileUI.PanelColor.G * 0.8f,
+            MobileUI.PanelColor.B * 0.8f, Mathf.Min(1f, MobileUI.PanelColor.A)));
+        style.CornerRadiusTopLeft = 0;
+        style.CornerRadiusTopRight = 0;
+        style.ContentMarginLeft = 8;
+        style.ContentMarginRight = 8;
+        style.ContentMarginTop = 2;
+        style.ContentMarginBottom = 2;
+        _lootPanel.AddThemeStyleboxOverride("panel", style);
+        _topColumn.AddChild(_lootPanel);
+
+        _lootScroll = new ScrollContainer();
+        _lootScroll.CustomMinimumSize = new Vector2(0, LootStripHeight);
+        _lootScroll.HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever; // крутится, но без полосы
+        _lootScroll.VerticalScrollMode = ScrollContainer.ScrollMode.Disabled;
+        _lootScroll.MouseFilter = Control.MouseFilterEnum.Pass;
+        _lootPanel.AddChild(_lootScroll);
+
+        // Растянута на ширину прокрутки: пока находок мало, они по центру
+        lootBar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        lootBar.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        lootBar.MouseFilter = Control.MouseFilterEnum.Pass;
+        _lootScroll.AddChild(lootBar);
+    }
+
+    /// <summary>
+    /// Куда на экране лететь собранной находке. Ячейка за краем прокрутки —
+    /// прокручиваем к ней; плашка ещё скрыта (первая находка) — летим туда,
+    /// где она появится.
+    /// </summary>
+    public Vector2 GetLootFlyTarget(string resourceId)
+    {
+        float width = GetViewport().GetVisibleRect().Size.X;
+        float stripTop = _topPanel != null ? _topPanel.Size.Y : 0f;
+        var fallback = new Vector2(width / 2f, stripTop + LootStripHeight / 2f + 2f);
+
+        if (_lootBar == null || _lootPanel == null || !_lootPanel.Visible) return fallback;
+
+        var slot = _lootBar.GetSlot(resourceId);
+        if (slot != null)
+        {
+            _lootScroll.EnsureControlVisible(slot);
+        }
+        else
+        {
+            // Новая ячейка встанет в конец — прокручиваем до конца
+            _lootScroll.ScrollHorizontal = (int)Mathf.Max(0f, _lootBar.Size.X);
+        }
+
+        // Позиции после прокрутки обновятся только к следующему кадру, поэтому
+        // точку на всякий случай зажимаем в видимую часть плашки
+        Vector2 target = _lootBar.GetSlotScreenCenter(resourceId);
+        Rect2 visible = _lootScroll.GetGlobalRect();
+        target.X = Mathf.Clamp(target.X, visible.Position.X + 26f, visible.End.X - 26f);
+        target.Y = visible.Position.Y + visible.Size.Y / 2f;
+        return target;
     }
 
     /// <summary>

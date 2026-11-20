@@ -453,18 +453,18 @@ public partial class DigSite : Node2D
         // Конвертируем мировую позицию в локальную позицию сетки
         Vector2 localPos = worldPos - Position;
 
-        // Перебираем все тайлы и проверяем попадание
+        // Перебираем все тайлы; если попали в несколько (у раскопанной плитки
+        // грань ниже, и ромбы соседей могут перекрываться), берём ближнюю к
+        // камере — ту, что нарисована поверх
+        Tile best = null;
         foreach (var child in GetChildren())
         {
-            if (child is Tile tile)
+            if (child is Tile tile && tile.IsPointInsideShape(localPos))
             {
-                if (tile.IsPointInsideShape(localPos))
-                {
-                    return tile;
-                }
+                if (best == null || tile.ZIndex > best.ZIndex) best = tile;
             }
         }
-        return null;
+        return best;
     }
 
     /// <summary>
@@ -565,7 +565,7 @@ public partial class DigSite : Node2D
             return;
         }
 
-        Vector2 target = _lootSummaryBar.GetSlotScreenCenter(resourceId);
+        Vector2 target = _topUI.GetLootFlyTarget(resourceId);
         _topUI.FlyToLootBar(texture, screenFrom, screenSize, target, () =>
         {
             RefreshLootSummary();

@@ -30,6 +30,7 @@ public partial class Tile : Panel
         private AnimatedSprite2D _bulldozerSprite;
     private Sprite2D _findingSprite;
     private Sprite2D _glowSprite;
+    private ToolArrow _toolArrow;
     private Tween _glowTween;
     private static Texture2D _glowTexture;
     private ProgressBar _progressBar;
@@ -87,6 +88,10 @@ public partial class Tile : Panel
         _glowSprite.ZIndex = 1;
         _glowSprite.Visible = false;
         AddChild(_glowSprite);
+
+        // Стрелка "сюда можно применить выбранный инструмент"
+        _toolArrow = new ToolArrow { ZIndex = 100, Visible = false };
+        AddChild(_toolArrow);
 
         _findingSprite = new Sprite2D();
         _findingSprite.Position = new Vector2(64, 64);
@@ -176,7 +181,14 @@ public partial class Tile : Panel
 
         foreach (var entry in location.LootTable)
         {
-            if (GD.Randf() < entry.DropChance)
+            // Режим разработчика: кости выпадают в 5 раз чаще
+            float chance = entry.DropChance;
+            if (DevMode.Instance.HighDropChance && entry.Resource is FossilDefinition boneDef && boneDef.Type == ResourceType.Bone)
+            {
+                chance = Mathf.Min(1f, chance * 5f);
+            }
+
+            if (GD.Randf() < chance)
             {
                 string resourceId = entry.Resource.Id;
                 int amount = 1;
@@ -348,7 +360,7 @@ public partial class Tile : Panel
         if (Stage != TileStage.Intact) return false;
         if (Action != TileAction.None) return false;
 
-        int cost = 100;
+        int cost = ExcavatorCost;
         if (!Wallet.Instance.SpendCoins(cost))
         {
             GD.Print("[Tile] Недостаточно монет для экскаватора!");
@@ -518,21 +530,9 @@ public partial class Tile : Panel
         // Свечение — только у того, что уже можно забрать тапом
         SetGlowActive(HasCollectableFinding && _findingSprite.Visible);
 
-        // Статус
-        if (Action == TileAction.Digging)
-        {
-            _statusLabel.Text = "⛏️";
-            _statusLabel.Visible = true;
-        }
-        else if (Action == TileAction.Extracting)
-        {
-            _statusLabel.Text = "🔨";
-            _statusLabel.Visible = true;
-        }
-        else
-        {
-            _statusLabel.Visible = false;
-        }
+        // Значки кирки/молотка над плиткой убраны: по рабочему и так видно,
+        // что на плитке идёт работа
+        _statusLabel.Visible = false;
     }
 
     // ===== ЗОЛОТОЕ СВЕЧЕНИЕ =====
@@ -732,27 +732,28 @@ public partial class Tile : Panel
         }
     }
 
-    // ===== ПОДСВЕТКА =====
+    // ===== СТРЕЛКА ДОСТУПНОСТИ =====
 
-    public void Highlight()
+    // Высота боковой стенки плитки по стадиям (как в наборах тайлов)
+    private int SideHeight => Stage switch
     {
-        if (CanApplyCurrentTool())
-        {
-            Modulate = new Color(0.7f, 1.0f, 0.7f, 1.0f);
-        }
-        else if (HasCollectableFinding)
-        {
-            Modulate = new Color(1.0f, 1.0f, 0.5f, 1.0f);
-        }
-        else
-        {
-            Modulate = new Color(1.0f, 0.5f, 0.5f, 0.8f);
-        }
-    }
+        TileStage.Dug1 => 30,
+        TileStage.Dug2 => 20,
+        TileStage.FullyDug => 10,
+        _ => 40
+    };
 
-    public void Unhighlight()
+    /// <summary>
+    /// Центр верхней грани плитки в её локальных координатах. Картинка 128x128
+    /// выровнена по центру спрайта, грань — ромб 128x64 над стенкой.
+    /// </summary>
+    private Vector2 TopFaceCenter => new Vector2(64f, (128 - 64 - SideHeight) / 2f + 32f);
+
+    public override void _Process(double delta)
     {
-        Modulate = Colors.White;
+        bool show = CanApplyCurrentTool();
+        if (_toolArrow.Visible != show) _toolArrow.Visible = show;
+        if (show) _toolArrow.Position = TopFaceCenter + new Vector2(0, -6f);
     }
 
     private bool CanApplyCurrentTool()
@@ -763,18 +764,22 @@ public partial class Tile : Panel
         switch (tool)
         {
             case WorkerType.Digger:
-                // Можно копать, если нет кости (кость блокирует копание)
-                return (Stage == TileStage.Intact || Stage == TileStage.Dug1 || Stage == TileStage.Dug2) 
-                    && Action != TileAction.Digging
-                    && !HasExtractableFinding;
-                    
+                // Можно копать, если нет кости (кость блокирует копание) и есть свободный копатель
+                return (Stage == TileStage.Intact || Stage == TileStage.Dug1 || Stage == TileStage.Dug2)
+                    && Action == TileAction.None
+                    && !HasExtractableFinding
+                    && DiggingManager.Instance.GetActiveDiggersCount() < DiggingManager.Instance.GetMaxDiggers();
+
             case WorkerType.Extractor:
                 // Извлекатель работает только с костями
-                return HasExtractableFinding 
-                    && Action != TileAction.Extracting;
-                    
+                return HasExtractableFinding
+                    && Action == TileAction.None
+                    && DiggingManager.Instance.GetActiveExtractorsCount() < DiggingManager.Instance.GetMaxExtractors();
+
             case WorkerType.Excavator:
-                return Stage == TileStage.Intact && Action == TileAction.None;
+                return Stage == TileStage.Intact && Action == TileAction.None
+                    && DiggingManager.Instance.IsExcavatorUnlocked()
+                    && Wallet.Instance.GetCoins() >= ExcavatorCost;
                 
             default:
                 return false;
@@ -783,10 +788,17 @@ public partial class Tile : Panel
 
     // ===== ПРИМЕНЕНИЕ ИНСТРУМЕНТА =====
 
+    private const int ExcavatorCost = 100;
+
     public void ApplySelectedTool()
     {
         var selectedTool = DiggingUI.Instance?.SelectedTool;
         if (selectedTool == null) return;
+
+        // Та же проверка, что решает, показывать ли стрелку: если стрелки над
+        // плиткой нет, инструмент к ней и не применяется (раньше подсветка и
+        // применение проверяли разное — плитка зеленела, а работа не начиналась)
+        if (!CanApplyCurrentTool()) return;
 
         if (selectedTool == WorkerType.Digger)
         {
@@ -864,7 +876,10 @@ public partial class Tile : Panel
     public bool IsPointInsideShape(Vector2 point)
     {
         Vector2 localPoint = point - Position;
-        Vector2 center = new Vector2(64, 64);
+        // Ромб верхней грани там, где он нарисован: раньше центр был в (64, 64),
+        // на 20 px ниже грани нетронутой плитки, и тап по верхней части грани
+        // попадал в соседнюю плитку
+        Vector2 center = TopFaceCenter;
         
         float halfWidth = 64f;
         float halfHeight = 32f;

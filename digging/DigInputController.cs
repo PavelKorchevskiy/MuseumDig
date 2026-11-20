@@ -2,38 +2,11 @@ using Godot;
 
 public partial class DigInputController : Node2D
 {
-    private Tile _hoveredTile = null; // Текущий подсвеченный тайл
     private DigSite _digSite;
 
     public override void _Ready()
     {
         _digSite = GetParent() as DigSite;
-    }
-
-    public override void _Process(double delta)
-    {
-        // Если инструмент не выбран — сбрасываем подсветку
-        if (DiggingUI.Instance?.SelectedTool == null)
-        {
-            ClearHighlight();
-            return;
-        }
-
-        // Определяем тайл под курсором
-        var mousePos = GetGlobalMousePosition();
-        Tile tileUnderMouse = _digSite?.GetTileAtPosition(mousePos);
-
-        // Если тайл изменился — обновляем подсветку
-        if (tileUnderMouse != _hoveredTile)
-        {
-            ClearHighlight();
-            _hoveredTile = tileUnderMouse;
-            
-            if (_hoveredTile != null)
-            {
-                _hoveredTile.Highlight();
-            }
-        }
     }
 
      public override void _UnhandledInput(InputEvent @event)
@@ -68,15 +41,6 @@ public partial class DigInputController : Node2D
                     GetViewport().SetInputAsHandled();
                 }
             }
-        }
-    }
-
-    private void ClearHighlight()
-    {
-        if (_hoveredTile != null)
-        {
-            _hoveredTile.Unhighlight();
-            _hoveredTile = null;
         }
     }
 }

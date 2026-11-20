@@ -51,6 +51,13 @@ public partial class LootSummaryBar : HBoxContainer
 
     private const float SlotSize = 52f;
 
+    public bool HasItems => _itemCache.Count > 0;
+
+    public Control GetSlot(string resourceId)
+    {
+        return _itemCache.TryGetValue(resourceId, out var slot) && GodotObject.IsInstanceValid(slot) ? slot : null;
+    }
+
     /// <summary>
     /// Куда на экране лететь собранной находке: центр её ячейки, а если такой
     /// ячейки ещё нет — место, где она появится (сразу за последней).
@@ -111,6 +118,9 @@ public partial class LootSummaryBar : HBoxContainer
         var container = new Control();
         container.CustomMinimumSize = new Vector2(52, 52);
         container.Size = new Vector2(52, 52);
+        container.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        // Ячейки не перехватывают касание — им прокручивается плашка
+        container.MouseFilter = MouseFilterEnum.Pass;
         container.SetMeta("resource_id", resourceId);
 
         // Фон для выравнивания
@@ -118,6 +128,7 @@ public partial class LootSummaryBar : HBoxContainer
         background.Color = new Color(0.2f, 0.2f, 0.25f, 0.8f);
         background.Size = new Vector2(48, 48);
         background.Position = new Vector2(2, 2);
+        background.MouseFilter = MouseFilterEnum.Ignore;
         container.AddChild(background);
 
         // Иконка с фиксированным размером
@@ -127,6 +138,7 @@ public partial class LootSummaryBar : HBoxContainer
         icon.Position = new Vector2(4, 4);
         icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
         icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+        icon.MouseFilter = MouseFilterEnum.Ignore;
         
         string iconPath = GetIconPath(resourceId);
         if (ResourceLoader.Exists(iconPath))
@@ -149,6 +161,7 @@ public partial class LootSummaryBar : HBoxContainer
         amountLabel.AddThemeConstantOverride("shadow_offset_x", 1);
         amountLabel.AddThemeConstantOverride("shadow_offset_y", 1);
         amountLabel.Position = new Vector2(4, 34);
+        amountLabel.MouseFilter = MouseFilterEnum.Ignore;
         container.AddChild(amountLabel);
 
         return container;
