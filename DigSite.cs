@@ -21,6 +21,30 @@ public partial class DigSite : Node2D
     private static DigSite _current;
 
     /// <summary>true, если последний жест был тапом, а не свайпом/пинчем.</summary>
+    /// <summary>
+    /// Бросает случайный лут для нетронутых плиток, созданных во время
+    /// обучения (см. загрузку поля). Вызывается по окончании обучения.
+    /// </summary>
+    public static void RollPendingLoot()
+    {
+        if (_current == null || !GodotObject.IsInstanceValid(_current)) return;
+        if (TutorialSystem.Instance.ControlsLoot) return;
+
+        var location = LocationSystem.Instance.GetActiveLocation();
+        if (location == null) return;
+
+        foreach (var child in _current.GetChildren())
+        {
+            if (child is not Tile tile || tile.LootRolled) continue;
+
+            if (tile.Stage == TileStage.Intact && tile.Action == TileAction.None && tile._loot == null)
+                tile.RollLootNow(location.Id);
+            else
+                tile.LootRolled = true;
+        }
+        SaveSystem.Instance?.MarkDirty();
+    }
+
     public static bool TapAllowed => _current == null || _current._gestureWasTap;
 
     private Camera2D _camera;
@@ -427,7 +451,20 @@ public partial class DigSite : Node2D
                     };
                 }
                 // Если в сохранении лута нет — он и так null (rollLoot:false)
-                
+                tile.LootRolled = data.LootRolled;
+
+                // Поле создано во время обучения: там случайный лут отключён,
+                // и без досчёта все остальные плитки навсегда остались бы
+                // пустыми. Когда обучение закончилось — бросаем лут один раз
+                // для плиток, которые ещё не начинали копать.
+                if (!tile.LootRolled && !TutorialSystem.Instance.ControlsLoot)
+                {
+                    if (tile.Stage == TileStage.Intact && tile.Action == TileAction.None && tile._loot == null)
+                        tile.RollLootNow(location.Id);
+                    else
+                        tile.LootRolled = true;
+                }
+
                 tile.UpdateVisuals();
             }
             else
@@ -493,7 +530,8 @@ public partial class DigSite : Node2D
                     LootAmount = tile._loot?.Amount ?? 0,
                     LootRevealedAtStage = tile._loot?.RevealedAtStage ?? TileStage.Intact,
                     LootIsBone = tile._loot?.IsBone ?? false,
-                    LootCollected = tile._loot?.Collected ?? false
+                    LootCollected = tile._loot?.Collected ?? false,
+                    LootRolled = tile.LootRolled
                 };
             }
         }

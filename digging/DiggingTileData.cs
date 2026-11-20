@@ -32,4 +32,9 @@ public class DiggingTileData
     
     /// Уже ли лут собран/извлечён
     public bool LootCollected { get; set; } = false;
+
+    /// Бросался ли для плитки случайный лут. Плитки, созданные во время
+    /// обучения, его не получают (находки там зашиты) — после обучения лут
+    /// для нетронутых плиток досчитывается один раз (см. DigSite).
+    public bool LootRolled { get; set; } = false;
 }

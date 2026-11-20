@@ -948,6 +948,10 @@ public class TutorialSystem
         _index = 0;
         _detourActive = false;
         StepVersion++;
+
+        // Обучение закончилось (или пропущено) прямо на раскопках — плиткам
+        // без лута досчитываем его сразу, не дожидаясь перезахода на сцену
+        DigSite.RollPendingLoot();
     }
 
     /// <summary>

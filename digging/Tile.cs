@@ -143,6 +143,7 @@ public partial class Tile : Panel
 
         _tileSet = DigTileSet.ForLocation(locationId);
         GenerateVariants();
+        LootRolled = rollLoot;
         if (rollLoot)
         {
             RollLoot(locationId);
@@ -173,6 +174,17 @@ public partial class Tile : Panel
         !_loot.Collected &&
         Stage >= _loot.RevealedAtStage &&
         (!_loot.IsBone || Stage == TileStage.FullyDug);
+
+    /// <summary>Бросался ли уже для плитки случайный лут (сохраняется).</summary>
+    public bool LootRolled { get; set; }
+
+    /// <summary>Бросить лут сейчас — для плиток, созданных во время обучения.</summary>
+    public void RollLootNow(string locationId)
+    {
+        LootRolled = true;
+        RollLoot(locationId);
+        UpdateVisuals();
+    }
 
     private void RollLoot(string locationId)
     {
