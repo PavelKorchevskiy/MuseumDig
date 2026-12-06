@@ -64,10 +64,70 @@ public static class GameData
         RegisterDilophosaurus();
         RegisterDimetrodon();
         RegisterStegosaurus();
+        RegisterParasaurolophus();
+        RegisterAnkylosaurus();
+        RegisterSpinosaurus();
+        RegisterCarcharodontosaurus();
         
         // Одиночные находки
         RegisterStandaloneFossils();
         RegisterConcretions();
+    }
+
+    private static void RegisterParasaurolophus()
+    {
+        RegisterDinosaurCollection(
+            colId: "parasaurolophus",
+            displayName: "Parasaurolophus",
+            description: "Parasaurolophus is a genus of hadrosaurid dinosaur with a long, backward-curving cranial crest. It lived in western North America about 76.5 to 73 million years ago; the first skeleton was found in Alberta, Canada, in 1920.",
+            locationId: "canada",
+            rarity: Rarity.Uncommon,
+            size: new Vector2I(3, 3),
+            parts: new[] { "skull", "body_front", "body_back", "tail" }
+        );
+    }
+
+    private static void RegisterAnkylosaurus()
+    {
+        RegisterDinosaurCollection(
+            colId: "ankylosaurus",
+            displayName: "Ankylosaurus",
+            description: "Ankylosaurus is a genus of armored dinosaur with a massive tail club. It lived at the very end of the Cretaceous, about 68 to 66 million years ago, in western North America, including Alberta, Canada.",
+            locationId: "canada",
+            rarity: Rarity.Rare,
+            size: new Vector2I(3, 3),
+            parts: new[] { "skull", "body_front", "body_back", "tail" }
+        );
+    }
+
+    private static void RegisterSpinosaurus()
+    {
+        RegisterDinosaurCollection(
+            colId: "spinosaurus",
+            displayName: "Spinosaurus",
+            description: "Spinosaurus is a genus of large semi-aquatic theropod with a tall sail on its back. It lived in North Africa about 100 to 94 million years ago; many of its remains come from the Kem Kem beds of Morocco.",
+            locationId: "kemkem",
+            rarity: Rarity.Epic,
+            size: new Vector2I(5, 5),
+            pieceSellPrice: 80,
+            collectionSellPrice: 900,
+            parts: new[] { "skull", "body_front", "body_back", "tail_front", "tail_back" }
+        );
+    }
+
+    private static void RegisterCarcharodontosaurus()
+    {
+        RegisterDinosaurCollection(
+            colId: "carcharodontosaurus",
+            displayName: "Carcharodontosaurus",
+            description: "Carcharodontosaurus, the \"shark-toothed lizard\", is one of the largest known carnivorous dinosaurs. It lived in North Africa about 100 to 94 million years ago alongside Spinosaurus.",
+            locationId: "kemkem",
+            rarity: Rarity.Rare,
+            size: new Vector2I(5, 5),
+            pieceSellPrice: 70,
+            collectionSellPrice: 800,
+            parts: new[] { "skull", "body_front", "body_back", "tail_front", "tail_back" }
+        );
     }
 
     private static void RegisterTriceratops()
@@ -290,13 +350,20 @@ public static class GameData
         {
             Id = "canada", DisplayName = "Canada (Alberta)", Description = "Dinosaur Provincial Park. Land of horned giants.",
             TileSet = "autumn",
-            UnlockCost = 0, RequiredPlayerLevel = 1, GridWidth = 3, GridHeight = 4,
+            GridWidth = 3, GridHeight = 4,
             // BaseTileHp = 1 -> стадия плитки копается ~6 секунд (скорость копателя 10/60 HP в секунду)
             BaseTileHp = 1, TileHpGrowthPerRow = 1.15f,
             LootTable = new List<LootEntry>()
             {
-                CreateLoot("triceratops_skull", 0.3f), CreateLoot("triceratops_body", 0.3f), CreateLoot("triceratops_tail", 0.3f),
-                CreateLoot("dilophosaurus_skull", 0.3f), CreateLoot("dilophosaurus_body", 0.3f), CreateLoot("dilophosaurus_tail", 0.3f),
+                // Кости разыгрываются по порядку до первого выпавшего, поэтому
+                // динозавры чередуются: так каждый получает похожую долю находок
+                CreateLoot("triceratops_skull", 0.08f), CreateLoot("parasaurolophus_skull", 0.08f),
+                CreateLoot("ankylosaurus_skull", 0.08f), CreateLoot("dilophosaurus_skull", 0.08f),
+                CreateLoot("triceratops_body", 0.08f), CreateLoot("parasaurolophus_body_front", 0.08f),
+                CreateLoot("ankylosaurus_body_front", 0.08f), CreateLoot("dilophosaurus_body", 0.08f),
+                CreateLoot("triceratops_tail", 0.08f), CreateLoot("parasaurolophus_body_back", 0.08f),
+                CreateLoot("ankylosaurus_body_back", 0.08f), CreateLoot("dilophosaurus_tail", 0.08f),
+                CreateLoot("parasaurolophus_tail", 0.08f), CreateLoot("ankylosaurus_tail", 0.08f),
                  CreateLoot("gold_nugget", 0.12f), CreateLoot("precious_gem", 0.04f),
                 // Конкреции
             CreateLoot("common_concretion", 0.15f),
@@ -311,7 +378,7 @@ public static class GameData
         {
             Id = "gobi", DisplayName = "Gobi Desert", Description = "Mongolia/China. The graveyard of dinosaurs.",
             TileSet = "desert",
-            UnlockCost = 1500, RequiredPlayerLevel = 3, GridWidth = 4, GridHeight = 4, BaseTileHp = 5, TileHpGrowthPerRow = 1.20f,
+            GridWidth = 4, GridHeight = 4, BaseTileHp = 5, TileHpGrowthPerRow = 1.20f,
             LootTable = new List<LootEntry>()
             {
                 CreateLoot("protoceratops_skull", 0.025f), CreateLoot("protoceratops_body", 0.025f), CreateLoot("protoceratops_tail", 0.025f),
@@ -331,7 +398,7 @@ public static class GameData
         {
             Id = "undoria", DisplayName = "Undoria Geopark", Description = "Ulyanovsk, Russia. Jurassic sea fossils on the Volga.",
             TileSet = "beach",
-            UnlockCost = 1500, RequiredPlayerLevel = 3, GridWidth = 4, GridHeight = 4, BaseTileHp = 5, TileHpGrowthPerRow = 1.20f,
+            GridWidth = 4, GridHeight = 4, BaseTileHp = 5, TileHpGrowthPerRow = 1.20f,
             LootTable = new List<LootEntry>()
             {
                 CreateLoot("ichthyosaurus_skull", 0.025f), CreateLoot("ichthyosaurus_body", 0.025f), CreateLoot("ichthyosaurus_tail", 0.025f),
@@ -352,8 +419,6 @@ public static class GameData
     TileSet = "desert",
     DisplayName = "Texas Red Beds", 
     Description = "Seymour, Texas. Permian period fossils in the ancient red clay deposits.",
-    UnlockCost = 2500, 
-    RequiredPlayerLevel = 5, 
     GridWidth = 6, 
     GridHeight = 6, 
     BaseTileHp = 8, 
@@ -384,8 +449,6 @@ public static class GameData
     TileSet = "steppe",
     DisplayName = "Morrison Formation", 
     Description = "Colorado & Utah, USA. Late Jurassic period. One of the richest dinosaur fossil sites in the world.",
-    UnlockCost = 5000, 
-    RequiredPlayerLevel = 8, 
     GridWidth = 5, 
     GridHeight = 5, 
     BaseTileHp = 4, 
@@ -410,6 +473,31 @@ public static class GameData
         CreateLoot("dino_egg", 0.05f)
     }
 };
+
+        _locations["kemkem"] = new LocationDefinition
+        {
+            Id = "kemkem",
+            TileSet = "desert",
+            DisplayName = "Kem Kem Beds",
+            Description = "Morocco, Sahara. Cretaceous river sands where Spinosaurus and Carcharodontosaurus hunted.",
+            GridWidth = 6,
+            GridHeight = 6,
+            BaseTileHp = 8,
+            TileHpGrowthPerRow = 1.35f,
+            Rarity = Rarity.Epic,
+            LootTable = new List<LootEntry>()
+            {
+                // Два крупных хищника, по 5 частей; чередуются, чтобы доли были равными
+                CreateLoot("spinosaurus_skull", 0.025f), CreateLoot("carcharodontosaurus_skull", 0.025f),
+                CreateLoot("spinosaurus_body_front", 0.025f), CreateLoot("carcharodontosaurus_body_front", 0.025f),
+                CreateLoot("spinosaurus_body_back", 0.025f), CreateLoot("carcharodontosaurus_body_back", 0.025f),
+                CreateLoot("spinosaurus_tail_front", 0.025f), CreateLoot("carcharodontosaurus_tail_front", 0.025f),
+                CreateLoot("spinosaurus_tail_back", 0.025f), CreateLoot("carcharodontosaurus_tail_back", 0.025f),
+
+                CreateLoot("gold_nugget", 0.15f),
+                CreateLoot("precious_gem", 0.07f)
+            }
+        };
     }
 
 
@@ -419,6 +507,19 @@ public static class GameData
         return new LootEntry { Resource = _resources[resourceId], DropChance = chance };
     }
 
+    // Части скелета: id → подпись. По умолчанию — череп, тело, хвост.
+    private static readonly string[] DefaultParts = { "skull", "body", "tail" };
+    private static readonly Dictionary<string, (string Name, string Genitive)> PartNames = new()
+    {
+        ["skull"] = ("Череп", "Окаменелый череп"),
+        ["body"] = ("Тело", "Окаменелое туловище"),
+        ["body_front"] = ("Тело, перед", "Передняя часть туловища"),
+        ["body_back"] = ("Тело, зад", "Задняя часть туловища"),
+        ["tail"] = ("Хвост", "Окаменелый хвост"),
+        ["tail_front"] = ("Хвост, начало", "Начало хвоста"),
+        ["tail_back"] = ("Хвост, конец", "Конец хвоста"),
+    };
+
         private static void RegisterDinosaurCollection(
         string colId, 
         string displayName, 
@@ -427,55 +528,32 @@ public static class GameData
         Rarity rarity,
         Vector2I size,
         int pieceSellPrice = 50,
-        int collectionSellPrice = 500)
+        int collectionSellPrice = 500,
+        string[] parts = null)
     {
-        // 1. Создаем 3 части (Череп, Тело, Хвост)
-        var skull = new FossilDefinition 
-        { 
-            Id = $"{colId}_skull", 
-            DisplayName = $"{displayName} (Череп)", 
-            Description = $"Окаменелый череп {displayName}.", 
-            Type = ResourceType.Bone, 
-            Rarity = rarity,
-            BaseSellPrice = pieceSellPrice,
-            CollectionId = colId,
-            PieceIndex = 0,
-            TotalPieces = 3, 
-            CanExhibitAlone = false 
-        };
+        parts ??= DefaultParts;
 
-        var body = new FossilDefinition 
-        { 
-            Id = $"{colId}_body", 
-            DisplayName = $"{displayName} (Тело)", 
-            Description = $"Окаменелый туловище {displayName}.", 
-            Type = ResourceType.Bone, 
-            Rarity = rarity,
-            BaseSellPrice = pieceSellPrice,
-            CollectionId = colId,
-            PieceIndex = 1,
-            TotalPieces = 3, 
-            CanExhibitAlone = false 
-        };
-
-        var tail = new FossilDefinition 
-        { 
-            Id = $"{colId}_tail", 
-            DisplayName = $"{displayName} (Хвост)", 
-            Description = $"Окаменелый хвост {displayName}.", 
-            Type = ResourceType.Bone, 
-            Rarity = rarity,
-            BaseSellPrice = pieceSellPrice,
-            CollectionId = colId,
-            PieceIndex = 2,
-            TotalPieces = 3, 
-            CanExhibitAlone = false 
-        };
-
-        // Регистрируем части как ресурсы
-        _resources[skull.Id] = skull;
-        _resources[body.Id] = body;
-        _resources[tail.Id] = tail;
+        // 1. Части скелета (по умолчанию 3: череп, тело, хвост; у крупных — до 5)
+        var pieces = new List<FossilDefinition>();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var (name, longName) = PartNames.TryGetValue(parts[i], out var n) ? n : (parts[i], parts[i]);
+            var piece = new FossilDefinition
+            {
+                Id = $"{colId}_{parts[i]}",
+                DisplayName = $"{displayName} ({name})",
+                Description = $"{longName} {displayName}.",
+                Type = ResourceType.Bone,
+                Rarity = rarity,
+                BaseSellPrice = pieceSellPrice,
+                CollectionId = colId,
+                PieceIndex = i,
+                TotalPieces = parts.Length,
+                CanExhibitAlone = false
+            };
+            _resources[piece.Id] = piece;
+            pieces.Add(piece);
+        }
 
         // 2. Создаем и регистрируем саму Коллекцию
         _collections[colId] = new CollectionDefinition
@@ -488,7 +566,7 @@ public static class GameData
             CollectionBonus = rarity == Rarity.Uncommon ? 2.0f : 2.5f, // Умное значение по умолчанию
             Size = size,
             TexturePath = $"res://assets/museum/items/{colId}/full.png", // Автоматический путь!
-            Pieces = new List<FossilDefinition> { skull, body, tail } // ОБЯЗАТЕЛЬНО ОСТАВЛЯЕМ
+            Pieces = pieces
         };
 
         // 3. Регистрируем собранную коллекцию как отдельный предмет инвентаря
@@ -547,6 +625,16 @@ public static class GameData
             Description = "Исследование юрских морских окаменелостей.",
             TargetLocationId = "undoria",
             ShopPrice = 5000,
+            IsSellable = true
+        };
+
+        _tickets["ticket_kemkem"] = new TicketDefinition
+        {
+            Id = "ticket_kemkem",
+            DisplayName = "Билет: Kem Kem Beds",
+            Description = "Экспедиция в Сахару за спинозавром и кархародонтозавром.",
+            TargetLocationId = "kemkem",
+            ShopPrice = 6000,
             IsSellable = true
         };
 

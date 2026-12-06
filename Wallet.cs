@@ -11,9 +11,14 @@ public partial class Wallet : Node
 		Instance = this;
 	}
 	
-	public void AddCoins(int amount)
+	/// <summary>
+	/// Начислить монеты. playSound=false — без звона монет (билеты посетителей,
+	/// доход за время отсутствия): эти начисления идут часто или в фоне.
+	/// </summary>
+	public void AddCoins(int amount, bool playSound = true)
 	{
 		_coins += amount;
+		if (playSound && amount > 0) AudioManager.Instance?.Play("coins");
 		// GD.Print($"Added {amount} coins. Total: {_coins}");
 		// SaveSystem.Instance?.MarkDirty(); // Помечаем, что нужно сохранить
 	}

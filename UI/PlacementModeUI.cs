@@ -542,6 +542,7 @@ public partial class PlacementModeUI : Node2D
 
         if (success)
         {
+            AudioManager.Instance?.Play("place");
             var museum = GetTree().CurrentScene as Museum;
             museum?.RefreshRoomView();
 

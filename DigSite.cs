@@ -10,6 +10,7 @@ public partial class DigSite : Node2D
     private DiggingUI _diggingUI;
 
     private DigSiteBackground _background;
+    private DigCamp _camp;
 
     // ===================== Камера: жест под тач-экран =====================
     // Та же логика, что в музейной CameraController: один палец — панорама,
@@ -87,6 +88,7 @@ public partial class DigSite : Node2D
         if (location == null) return;
 
         _current = this;
+        AudioManager.Instance?.PlayPlaylist("dig");
 
         QuestSystem.Instance.OnLocationVisited(location.Id);
         TutorialSystem.Instance.OnSceneEntered(this, TutorialSystem.SceneDig);
@@ -103,6 +105,11 @@ public partial class DigSite : Node2D
         _background.Setup(this, location);
 
         GenerateOrLoadGrid();
+
+        // Лагерь экспедиции под нижним углом поля
+        _camp = new DigCamp();
+        AddChild(_camp);
+        _camp.Setup(location);
 
         // === НОВОЕ: Создаём камеру ===
         SetupCamera(location);
@@ -161,7 +168,12 @@ public partial class DigSite : Node2D
         if (Input.IsActionPressed("ui_up") || Input.IsKeyPressed(Key.W)) moveDirection.Y -= 1;
         if (Input.IsActionPressed("ui_down") || Input.IsKeyPressed(Key.S)) moveDirection.Y += 1;
 
-        if (moveDirection.Length() > 0.01f)
+        if (_completionStarted)
+        {
+            // камера летит к лагерю — ни клавиатура, ни инерция не мешают
+            _velocity = Vector2.Zero;
+        }
+        else if (moveDirection.Length() > 0.01f)
         {
             moveDirection = moveDirection.Normalized();
             _velocity = Vector2.Zero;
@@ -673,10 +685,52 @@ public partial class DigSite : Node2D
 
         DiggingUI.Instance?.ClearSelection();
 
+        // Мелодия завершения; музыка на это время притихает
+        AudioManager.Instance?.Play("dig_complete");
+        AudioManager.Instance?.DuckMusic(4.2f);
+
+        // Камера уезжает к лагерю, там праздник; окно итогов — в нижней половине
+        if (_camp != null)
+        {
+            _camp.StartCelebration();
+            FocusCameraOnCamp();
+            await ToSignal(GetTree().CreateTimer(1.3f), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInsideTree()) return;
+        }
+
         var window = new DigCompleteUI();
         AddChild(window);
         window.Open(CollectSessionResults());
         GD.Print("[DigSite] 🏁 Раскопки завершены");
+    }
+
+    /// <summary>
+    /// Камера показывает лагерь в верхней половине экрана (нижнюю займёт окно
+    /// итогов, сверху ещё верхняя панель с находками).
+    /// </summary>
+    private void FocusCameraOnCamp()
+    {
+        if (_camera == null || _camp == null) return;
+
+        Vector2 screen = GetViewport().GetVisibleRect().Size;
+        const float topInset = 130f; // верхняя панель + плашка находок
+        float spaceHeight = screen.Y / 2f - topInset;
+        // Лагерь целиком помещается и по ширине, и по высоте свободной области
+        float zoom = Mathf.Min(screen.X / (_camp.VisualSize.X + 20f), spaceHeight / (_camp.VisualSize.Y + 20f));
+        zoom = Mathf.Clamp(zoom, 0.4f, MaxZoom.X); // на празднике можно отдалиться сильнее обычного
+
+        // Центр свободной области (между верхней панелью и серединой экрана)
+        // на экране выше центра на (screen.Y/2 - (topInset + spaceHeight/2)) px
+        float screenShift = screen.Y / 2f - (topInset + spaceHeight / 2f);
+        Vector2 target = _camp.VisualCenter + new Vector2(0, screenShift / zoom);
+
+        _velocity = Vector2.Zero;
+        _camera.PositionSmoothingEnabled = false;
+        var tween = CreateTween().SetParallel();
+        tween.TweenProperty(_camera, "position", target, 1.1f)
+             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        tween.TweenProperty(_camera, "zoom", new Vector2(zoom, zoom), 1.1f)
+             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
     }
 
     /// <summary>Все собранные на поле находки: количество, кость ли, впервые ли получена.</summary>
@@ -764,6 +818,8 @@ public partial class DigSite : Node2D
         // зума) вычитаем позже, в ClampPosition, а не здесь, иначе зум
         // перестал бы работать корректно у краёв.
         _bounds = new Rect2(bgMinX, bgMinY, bgMaxX - bgMinX, bgMaxY - bgMinY);
+        // Лагерь ниже обычной рамки фона — его тоже можно посмотреть
+        _bounds = _bounds.Merge(DigCamp.GetCampRect(gridWidth, gridHeight).Grow(60f));
         _boundsReady = true;
 
         GD.Print($"[DigSite] Границы фона: X=[{bgMinX:F0}, {bgMaxX:F0}], Y=[{bgMinY:F0}, {bgMaxY:F0}]");

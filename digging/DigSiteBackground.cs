@@ -15,6 +15,12 @@ public partial class DigSiteBackground : Node
     private Node2D _parent;
     private string _tileSet = "";   // набор тайлов локации, см. DigTileSet
 
+    // Лагерь под нижним углом поля (см. DigCamp): фон продлеваем до него,
+    // под лагерем — ровная земля без кустов и камней
+    private List<Rect2> _campRects = new();
+    private const int CampExtraTiles = 9;      // насколько дальше обычного рисуем фон в сторону лагеря
+    private const float CampGroundMargin = 160f; // запас земли вокруг лагеря
+
      public void Setup(Node2D parent, LocationDefinition location)
     {
         _parent = parent;
@@ -22,13 +28,19 @@ public partial class DigSiteBackground : Node
         
         int gridWidth = location.GridWidth;
         int gridHeight = location.GridHeight;
+        _campRects = DigCamp.GetCampRects(gridWidth, gridHeight);
 
         // Фоновые тайлы
-        for (int gx = -PaddingTiles; gx < gridWidth + PaddingTiles; gx++)
+        for (int gx = -PaddingTiles; gx < gridWidth + PaddingTiles + CampExtraTiles; gx++)
         {
-            for (int gy = -PaddingTiles; gy < gridHeight + PaddingTiles; gy++)
+            for (int gy = -PaddingTiles; gy < gridHeight + PaddingTiles + CampExtraTiles; gy++)
             {
                 if (gx >= 0 && gx < gridWidth && gy >= 0 && gy < gridHeight)
+                    continue;
+
+                // Дальше обычной рамки — только земля вокруг лагеря
+                bool usual = gx < gridWidth + PaddingTiles && gy < gridHeight + PaddingTiles;
+                if (!usual && !NearCamp(gx, gy, CampGroundMargin))
                     continue;
 
                 var bgTile = CreateBackgroundTile(gx, gy, gridWidth, gridHeight);
@@ -75,7 +87,11 @@ public partial class DigSiteBackground : Node
 
         int ring = GetRingDistance(gx, gy, gridWidth, gridHeight);
         
-        if (ring >= PaddingTiles - 1)
+        if (ring >= PaddingTiles - 1 && NearCamp(gx, gy, 64f))
+        {
+            sprite.Modulate = new Color(1f, 1f, 1f, 1f); // земля лагеря не затухает
+        }
+        else if (ring >= PaddingTiles - 1)
         {
             sprite.Modulate = new Color(1f, 1f, 1f, 0.4f);
         }
@@ -137,8 +153,9 @@ public partial class DigSiteBackground : Node
         if (sea == 3) return DigTileSet.Variant(_tileSet, DigTileSet.Count(_tileSet, "shallow") > 0 ? "shallow" : "water", hash);
         if (sea == 2 && DigTileSet.Count(_tileSet, "shore") > 0) return DigTileSet.Variant(_tileSet, "shore", hash);
 
-        // Под деревом — ровная земля, а не тайл с кустами и камнями
+        // Под деревом и под лагерем — ровная земля, а не тайл с кустами и камнями
         if (HasTreeAt(gx, gy, gridWidth, gridHeight)) return DigTileSet.Variant(_tileSet, "intact", hash);
+        if (NearCamp(gx, gy, 0f)) return DigTileSet.Variant(_tileSet, "intact", hash);
 
         // Вариант выбирается среди всех back_N, которые есть в наборе
         return DigTileSet.Variant(_tileSet, "back", hash);
@@ -167,6 +184,20 @@ public partial class DigSiteBackground : Node
         sprite.Position = topFaceCenter + new Vector2(0f, TreeFootOffset - texture.GetHeight() / 2f);
 
         return sprite;
+    }
+
+    /// <summary>Центр клетки в координатах DigSite (как у Tile).</summary>
+    private static Vector2 CellCenter(int gx, int gy)
+    {
+        return new Vector2((gx - gy) * (TileWidth / 2f), (gx + gy) * (TileHeight / 2f) - (128f - TileHeight) / 2f) + AlignmentOffset;
+    }
+
+    private bool NearCamp(int gx, int gy, float margin)
+    {
+        Vector2 c = CellCenter(gx, gy);
+        foreach (var r in _campRects)
+            if (r.Grow(margin).HasPoint(c)) return true;
+        return false;
     }
 
     private int GetRingDistance(int gx, int gy, int gridWidth, int gridHeight)

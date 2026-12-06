@@ -413,6 +413,65 @@ public partial class MuseumBackground : Node2D
         }
 
         GD.Print($"[MuseumBackground] Создано деревьев: {TreePlacements.Length}");
+
+        AddExtraTrees();
+    }
+
+    // Дополнительные деревья: в 3 раза больше, чем расставлено вручную (итого ×4).
+    // Ставятся по траве детерминированно (одинаково при каждом запуске),
+    // не ближе ExtraTreeSpacing клеток друг к другу. Перед музеем (по +X и +Y —
+    // ниже на экране) держим запас побольше, чтобы кроны не закрывали залы.
+    private const int ExtraTreeFactor = 3;
+    private const int ExtraTreeSpacing = 4;
+    private const int ExtraTreeBackMargin = 2;
+    private const int ExtraTreeFrontMargin = 6;
+
+    private void AddExtraTrees()
+    {
+        var bounds = GetMuseumBounds();
+        if (!bounds.ok) return;
+
+        var taken = new List<Vector2I>();
+        foreach (var t in TreePlacements) taken.Add(new Vector2I(t.GridX, t.GridY));
+
+        int inset = 2; // не у самого края травы
+        var candidates = new List<(int key, Vector2I cell)>();
+        for (int y = bounds.minY - BorderThickness + inset; y <= bounds.maxY + BorderThickness - inset; y++)
+        {
+            for (int x = bounds.minX - BorderThickness + inset; x <= bounds.maxX + BorderThickness - inset; x++)
+            {
+                bool farBack = x < bounds.minX - ExtraTreeBackMargin || y < bounds.minY - ExtraTreeBackMargin;
+                bool farFront = x > bounds.maxX + ExtraTreeFrontMargin || y > bounds.maxY + ExtraTreeFrontMargin;
+                if (!farBack && !farFront) continue;
+                if (!IsValidTreePosition(x, y)) continue;
+                candidates.Add((HashCoordinates(x, y, 777), new Vector2I(x, y)));
+            }
+        }
+        candidates.Sort((a, b) => a.key.CompareTo(b.key));
+
+        int target = TreePlacements.Length * ExtraTreeFactor;
+        int added = 0;
+        foreach (var (_, cell) in candidates)
+        {
+            if (added >= target) break;
+            bool tooClose = false;
+            foreach (var t in taken)
+            {
+                if (Math.Abs(t.X - cell.X) < ExtraTreeSpacing && Math.Abs(t.Y - cell.Y) < ExtraTreeSpacing)
+                {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if (tooClose) continue;
+
+            taken.Add(cell);
+            AddTree(new TreePlacement { GridX = cell.X, GridY = cell.Y, Offset = Vector2.Zero, Variant = 0 },
+                    TreePlacements.Length + added);
+            added++;
+        }
+
+        GD.Print($"[MuseumBackground] Дополнительных деревьев: {added}");
     }
 
     /// <summary>
@@ -447,7 +506,6 @@ public partial class MuseumBackground : Node2D
     /// </summary>
     private void AddTree(TreePlacement placement, int index)
     {
-                GD.Print($"[Tree #{index}] Base: ({placement.GridX},{placement.GridY}), IsoPos: {IsoUtils.GridToIso(placement.GridX, placement.GridY)}");
 
         // Выбираем вариант: указанный или случайный (детерминированный)
         int variant = placement.Variant;

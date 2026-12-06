@@ -200,6 +200,7 @@ public partial class DisplayCaseUI : CanvasLayer
         if (_currentPlacedFurniture.AddItem(newItem))
         {
             InventorySystem.Instance.RemoveItem(resourceId, 1);
+            AudioManager.Instance?.Play("place", -3f);
             RenderSlots();
             RenderInventory();
             SaveSystem.Instance?.MarkDirty();

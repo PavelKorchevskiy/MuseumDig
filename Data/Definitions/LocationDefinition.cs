@@ -9,12 +9,6 @@ public partial class LocationDefinition : Resource
 	[Export] public string DisplayName = "";
 	[Export] public string Description = "";
 	
-	// Стоимость открытия локации
-	[Export] public int UnlockCost = 0;
-	
-	// Требуемый уровень игрока
-	[Export] public int RequiredPlayerLevel = 1;
-	
 	// Параметры сетки раскопок
 	[Export] public int GridWidth = 8;
 	[Export] public int GridHeight = 12;

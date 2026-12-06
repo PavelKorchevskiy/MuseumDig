@@ -224,12 +224,28 @@ public partial class MuseumShopUI : CanvasLayer
     {
         if (MuseumSystem.Instance == null) return;
 
-        var templates = MuseumSystem.Instance.GetAvailableFurnitureTemplates();
+        // Строки создаём для всей мебели, а ещё не открытую навыком прячем
+        // (см. UpdateFurnitureVisibility) — так она появится сразу после изучения навыка
+        var templates = MuseumSystem.Instance.GetAllFurnitureTemplates();
 
         foreach (var template in templates)
         {
             var row = CreateFurnitureRow(template);
             _furnitureSection.AddChild(row);
+            _furnitureRows[template.TypeId] = row;
+        }
+        UpdateFurnitureVisibility();
+    }
+
+    private readonly Dictionary<string, Control> _furnitureRows = new();
+
+    private void UpdateFurnitureVisibility()
+    {
+        if (MuseumSystem.Instance == null) return;
+        foreach (var kvp in _furnitureRows)
+        {
+            bool available = MuseumSystem.Instance.IsFurnitureAvailable(kvp.Key);
+            if (kvp.Value.Visible != available) kvp.Value.Visible = available;
         }
     }
 
@@ -443,6 +459,7 @@ public partial class MuseumShopUI : CanvasLayer
         }
 
         InventorySystem.Instance.AddItem(ticketId, 1);
+        AudioManager.Instance?.Play("buy");
         QuestSystem.Instance.OnTicketBought();
         SaveSystem.Instance?.MarkDirty();
 
@@ -486,7 +503,11 @@ public partial class MuseumShopUI : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (Visible) UpdateButtons();
+        if (Visible)
+        {
+            UpdateButtons();
+            UpdateFurnitureVisibility();
+        }
     }
 
     private void UpdateButtons()

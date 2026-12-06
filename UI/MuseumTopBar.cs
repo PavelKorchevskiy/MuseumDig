@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 public partial class MuseumTopBar : Control
 {
@@ -129,8 +130,7 @@ public partial class MuseumTopBar : Control
     }
 
     // ===== МЕНЮ ШЕСТЕРЁНКИ =====
-    // Выпадает под шестерёнкой. Пока в нём один пункт — справка-обучение;
-    // сюда же позже лягут язык и звук.
+    // Выпадает под шестерёнкой: громкость музыки и эффектов, справка-обучение.
 
     private PanelContainer _settingsMenu;
 
@@ -152,6 +152,15 @@ public partial class MuseumTopBar : Control
         vbox.AddThemeConstantOverride("separation", 8);
         _settingsMenu.AddChild(vbox);
 
+        // Громкость: значения живут в AudioManager (user://settings.cfg)
+        var audio = AudioManager.Instance;
+        vbox.AddChild(CreateVolumeRow(LocalizationManager.Tr("ui.settings.music"),
+            audio?.MusicVolume ?? 0.7f,
+            (v, save) => audio?.SetMusicVolume(v, save), preview: null));
+        vbox.AddChild(CreateVolumeRow(LocalizationManager.Tr("ui.settings.sfx"),
+            audio?.SfxVolume ?? 0.8f,
+            (v, save) => audio?.SetSfxVolume(v, save), preview: "coins"));
+
         var tutorialBtn = MobileUI.CreateButton(
             "?   " + LocalizationManager.Tr("ui.settings.tutorial"),
             MobileUI.PrimaryColor, MobileUI.RowButtonHeight, 220f);
@@ -161,6 +170,76 @@ public partial class MuseumTopBar : Control
             TutorialSystem.Instance.StartGuide(this);
         };
         vbox.AddChild(tutorialBtn);
+    }
+
+    /// <summary>
+    /// Строка "Название ———o———": ползунок 0..100%. Пока тянут — громкость
+    /// применяется сразу, в файл сохраняется, когда палец отпущен.
+    /// preview — эффект, который прозвучит после отпускания (услышать уровень).
+    /// </summary>
+    private Control CreateVolumeRow(string title, float value, Action<float, bool> apply, string preview)
+    {
+        var row = new VBoxContainer();
+        row.AddThemeConstantOverride("separation", 0);
+
+        var label = MobileUI.CreateLabel(title, MobileUI.SmallFontSize, Colors.White);
+        row.AddChild(label);
+
+        var slider = new HSlider
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Step = 0.05,
+            Value = value,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(220f, 40f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+
+        // Толстая дорожка и крупный кругляш — под палец
+        var track = MobileUI.MakeStyle(new Color(0f, 0f, 0f, 0.35f), 6, 0, Colors.Transparent);
+        track.ContentMarginTop = 6;
+        track.ContentMarginBottom = 6;
+        var filled = MobileUI.MakeStyle(MobileUI.PrimaryColor, 6, 0, Colors.Transparent);
+        filled.ContentMarginTop = 6;
+        filled.ContentMarginBottom = 6;
+        slider.AddThemeStyleboxOverride("slider", track);
+        slider.AddThemeStyleboxOverride("grabber_area", filled);
+        slider.AddThemeStyleboxOverride("grabber_area_highlight", filled);
+        var knob = GetSliderKnob();
+        slider.AddThemeIconOverride("grabber", knob);
+        slider.AddThemeIconOverride("grabber_highlight", knob);
+
+        slider.ValueChanged += v => apply((float)v, false);
+        slider.DragEnded += changed =>
+        {
+            apply((float)slider.Value, true);
+            if (preview != null) AudioManager.Instance?.Play(preview);
+        };
+        row.AddChild(slider);
+        return row;
+    }
+
+    private static Texture2D _sliderKnob;
+
+    private static Texture2D GetSliderKnob()
+    {
+        if (_sliderKnob != null) return _sliderKnob;
+        const int size = 28;
+        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        float r = size / 2f - 1f;
+        var center = new Vector2(size / 2f - 0.5f, size / 2f - 0.5f);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = new Vector2(x, y).DistanceTo(center);
+            float a = Mathf.Clamp(r - d + 0.5f, 0f, 1f);           // сглаженный край
+            Color c = d > r - 3f ? MobileUI.PrimaryColor : Colors.White; // белый с синей каймой
+            c.A = a;
+            image.SetPixel(x, y, c);
+        }
+        _sliderKnob = ImageTexture.CreateFromImage(image);
+        return _sliderKnob;
     }
 
     private void ToggleSettingsMenu()

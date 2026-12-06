@@ -955,19 +955,6 @@ public partial class InventoryUI : CanvasLayer
         amountLabel.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         row.AddChild(amountLabel);
 
-        // === НОВОЕ: Кнопка "Разместить" ПЕРЕД ценой (только для коллекций) ===
-        if (isCollection)
-        {
-            var placeBtn = new Button();
-            placeBtn.Name = "PlaceButton";
-            placeBtn.Text = LocalizationManager.Tr("ui.inventory.place");
-            placeBtn.CustomMinimumSize = new Vector2(120, 0);
-            placeBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-            placeBtn.Pressed += () => OnPlaceCollectionPressed((string)row.GetMeta("resource_id"));
-            row.AddChild(placeBtn);
-            TutorialTargets.Register($"inventory.place.{item.ResourceId}", placeBtn);
-        }
-
         // === ИСПРАВЛЕНО: Цена с иконкой монеты вместо смайлика ===
         var priceContainer = new HBoxContainer();
         priceContainer.Name = "PriceContainer";
@@ -1005,6 +992,19 @@ public partial class InventoryUI : CanvasLayer
         sellBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         sellBtn.Pressed += () => OnSellPressed((string)row.GetMeta("resource_id"));
         row.AddChild(sellBtn);
+
+        // Кнопка "Разместить" — у собранных скелетов, в самом правом конце, синяя
+        if (isCollection)
+        {
+            var placeBtn = MobileUI.CreateButton(LocalizationManager.Tr("ui.inventory.place"), MobileUI.PrimaryColor,
+                minHeight: 40f, minWidth: 120f, fontSize: 16);
+            placeBtn.Name = "PlaceButton";
+            placeBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+            placeBtn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            placeBtn.Pressed += () => OnPlaceCollectionPressed((string)row.GetMeta("resource_id"));
+            row.AddChild(placeBtn);
+            TutorialTargets.Register($"inventory.place.{item.ResourceId}", placeBtn);
+        }
 
         return row;
     }
@@ -1167,8 +1167,11 @@ public partial class InventoryUI : CanvasLayer
 
         var assembledIcon = new TextureRect();
         assembledIcon.Name = "AssembledIcon";  // ← Имя для поиска
-        assembledIcon.CustomMinimumSize = new Vector2(128, 128);
-        assembledIcon.CustomMaximumSize = new Vector2(128, 128);
+        // У крупных динозавров до 5 частей — картинку скелета чуть уменьшаем, чтобы строка влезла
+        float assembledSize = collection.Pieces.Count > 4 ? 96f : 128f;
+        assembledIcon.CustomMinimumSize = new Vector2(assembledSize, assembledSize);
+        assembledIcon.CustomMaximumSize = new Vector2(assembledSize, assembledSize);
+        assembledIcon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         assembledIcon.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         assembledIcon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
         iconsRow.AddChild(assembledIcon);
@@ -1194,6 +1197,7 @@ public partial class InventoryUI : CanvasLayer
             var iconRect = new TextureRect();
             iconRect.Name = $"PieceIcon_{i}";  // ← Имя для поиска
             iconRect.CustomMinimumSize = new Vector2(32, 32);
+            iconRect.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize; // иконки частей бывают крупными
             iconRect.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             iconRect.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             iconRect.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;

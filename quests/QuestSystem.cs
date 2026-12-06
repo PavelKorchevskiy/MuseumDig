@@ -296,6 +296,7 @@ public class QuestSystem
         if (_data.DailyBonusClaimed || !AreAllDailyCompleted()) return false;
 
         _data.DailyBonusClaimed = true;
+        AudioManager.Instance?.Play("rare_find");
         InventorySystem.Instance?.AddItem(DailyBonusItemId, DailyBonusAmount);
 
         GD.Print($"[Quests] 🎁 Бонус за все задания дня: {DailyBonusItemId} x{DailyBonusAmount}");
@@ -390,6 +391,7 @@ public class QuestSystem
         if (IsAchievementClaimed(achievement) || !IsAchievementCompleted(achievement)) return false;
 
         _data.ClaimedAchievements.Add(achievement.Id);
+        AudioManager.Instance?.Play("rare_find");
         foreach (var reward in achievement.Rewards)
         {
             InventorySystem.Instance?.AddItem(reward.ItemId, reward.Amount);

@@ -211,6 +211,7 @@ public static class MobileUI
             SizeFlagsVertical = Control.SizeFlags.ShrinkBegin // "висит" от нижнего края страницы
         };
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        button.SetMeta("sfx", "toggle"); // звук переключения вкладки (AudioManager)
         SetTabActive(button, false);
         return button;
     }
@@ -462,6 +463,7 @@ public class ConfirmOverlay
         buttons.AddChild(cancelBtn);
 
         var confirmBtn = MobileUI.CreateButton(confirmText, confirmColor);
+        confirmBtn.SetMeta("sfx", "confirm");
         _confirmBtn = confirmBtn;
         confirmBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         confirmBtn.Pressed += () =>

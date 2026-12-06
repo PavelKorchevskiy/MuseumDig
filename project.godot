@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+AudioManager="*res://Systems/AudioManager.cs"
 GameDataLoader="*uid://2g2kb7a5vh6x"
 FossilInventory="*uid://b8yiteg684ljh"
 Wallet="*uid://cb1tch826tlv4"

@@ -25,7 +25,8 @@ public partial class MuseumSystem : Node
         if (MuseumLayout.Instance == null) _ = new MuseumLayout();
     }
 
-    public List<FurnitureTemplate> GetAvailableFurnitureTemplates()
+    /// <summary>Вся мебель магазина, включая ещё не открытую навыками.</summary>
+    public List<FurnitureTemplate> GetAllFurnitureTemplates()
     {
         return new List<FurnitureTemplate>
         {
@@ -34,12 +35,30 @@ public partial class MuseumSystem : Node
         };
     }
 
+    /// <summary>
+    /// Можно ли сейчас купить мебель: большая витрина открывается навыком
+    /// "Большая витрина" (museum_large_display).
+    /// </summary>
+    public bool IsFurnitureAvailable(string typeId)
+    {
+        if (typeId == "display_case_2x2")
+            return SkillSystem.Instance != null && SkillSystem.Instance.IsSkillUnlocked("museum_large_display");
+        return true;
+    }
+
+    /// <summary>Мебель, которую можно купить сейчас.</summary>
+    public List<FurnitureTemplate> GetAvailableFurnitureTemplates()
+    {
+        return GetAllFurnitureTemplates().FindAll(t => IsFurnitureAvailable(t.TypeId));
+    }
+
     public bool TryBuyFurniture(string typeId)
     {
         var template = GetAvailableFurnitureTemplates().Find(t => t.TypeId == typeId);
         if (template == null || !Wallet.Instance.SpendCoins(template.BuyPrice)) return false;
 
         _pendingFurniture.Add(template.CreateFunc());
+        AudioManager.Instance?.Play("buy");
         SaveSystem.Instance?.MarkDirty();
         return true;
     }
@@ -257,6 +276,7 @@ public partial class MuseumSystem : Node
 
         room.IsUnlocked = true;
         MuseumLayout.Instance.RebuildGrid();
+        AudioManager.Instance?.Play("buy");
 
         GD.Print($"[MuseumSystem] 🏛️ Открыта комната '{roomId}' за {room.UnlockCost} монет");
         SaveSystem.Instance?.MarkDirty();
@@ -352,7 +372,7 @@ public partial class MuseumSystem : Node
         float ticketPriceModifier = SkillSystem.Instance.GetModifier("visitor_ticket_price");
         int ticketPrice = ticketPriceModifier > 0 ? (int)ticketPriceModifier : BaseVisitorTicketPrice;
         
-        Wallet.Instance.AddCoins(ticketPrice);
+        Wallet.Instance.AddCoins(ticketPrice, playSound: false);
         QuestSystem.Instance.OnVisitorIncome(ticketPrice, 1);
         
         // === Шанс получить билет на раскопки ===

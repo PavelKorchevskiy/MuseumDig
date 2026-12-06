@@ -88,6 +88,7 @@ public class SkillSystem // ← Убрали ": Node"
 
         _availablePoints -= cost;
         _skillLevels[skillId] = currentLevel + 1;
+        AudioManager.Instance?.Play("skill");
 
         GD.Print($"[SkillSystem] Улучшен навык {skillId} до уровня {currentLevel + 1}");
         SaveSystem.Instance?.MarkDirty();

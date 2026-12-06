@@ -185,6 +185,8 @@ ui.room.unlock_confirm,Unlock “{0}” for {1} coins? The money is not refundab
 ui.room.unlock_not_enough,“{0}” costs {1} coins. You have {2}.,«{0}» стоит {1} монет. У вас сейчас {2}.
 tutorial.professor_name,Richard Owen,Ричард Оуэн
 ui.settings.tutorial,Tutorial,Обучение
+ui.settings.music,Music,Музыка
+ui.settings.sfx,Sound effects,Звуковые эффекты
 ui.tutorial.skip,Skip,Пропустить
 ui.tutorial.skip_confirm,Skip the tutorial? You won't get the {0} coin reward.,Пропустить обучение? Награда {0} монет не будет выдана.
 tutorial.main.01,Welcome! I'm Professor Richard Owen. This museum is yours now — though it's empty so far.,"Добро пожаловать! Я профессор Ричард Оуэн. Этот музей теперь ваш — правда, пока в нём пусто."

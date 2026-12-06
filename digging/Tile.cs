@@ -29,6 +29,7 @@ public partial class Tile : Panel
 
         private AnimatedSprite2D _bulldozerSprite;
     private Sprite2D _findingSprite;
+    private Sprite2D _stickerSprite;
     private Sprite2D _glowSprite;
     private ToolArrow _toolArrow;
     private Tween _glowTween;
@@ -80,6 +81,20 @@ public partial class Tile : Panel
         AddChild(_extractorSprite);
         _extractorSprite.Visible = false;
 
+        // Звук лопаты/кирки в момент удара о землю (кадр зависит от набора анимации)
+        _diggerSprite.FrameChanged += () =>
+        {
+            if (_diggerSprite.Visible && _diggerSprite.IsPlaying()
+                && _diggerSprite.Frame == HitFrame(DiggerHitFrames, _diggerSet, _diggerSprite))
+                AudioManager.Instance?.PlayAt("shovel", _diggerSprite);
+        };
+        _extractorSprite.FrameChanged += () =>
+        {
+            if (_extractorSprite.Visible && _extractorSprite.IsPlaying()
+                && _extractorSprite.Frame == HitFrame(ExtractorHitFrames, _extractorSet, _extractorSprite))
+                AudioManager.Instance?.PlayAt("pickaxe", _extractorSprite);
+        };
+
         // Золотое свечение под находкой, которую можно забрать. Добавляется
         // раньше спрайта находки, поэтому при том же ZIndex рисуется под ним.
         _glowSprite = new Sprite2D();
@@ -98,6 +113,13 @@ public partial class Tile : Panel
         _findingSprite.ZIndex = 1;
         _findingSprite.Visible = false;
         AddChild(_findingSprite);
+
+        // Кость в земле (до извлечения): наклейка на верхнюю грань плитки
+        _stickerSprite = new Sprite2D();
+        _stickerSprite.ZIndex = 1;
+        _stickerSprite.Visible = false;
+        _stickerSprite.TextureFilter = TextureFilterEnum.Nearest;
+        AddChild(_stickerSprite);
 
          _bulldozerSprite = new AnimatedSprite2D();
         _bulldozerSprite.ZIndex = 4; // Поверх всех остальных
@@ -347,6 +369,7 @@ public partial class Tile : Panel
         string resourceId = _loot.ResourceId;
 
         _loot.WasNew = InventorySystem.Instance.AddItem(_loot.ResourceId, _loot.Amount);
+        if (_loot.WasNew) AudioManager.Instance?.Play("rare_find");
         GD.Print($"[Tile] ✅ Собрана находка: {_loot.ResourceId} x{_loot.Amount}{(_loot.WasNew ? " (NEW)" : "")}");
 
         if (_loot.IsBone) QuestSystem.Instance.OnBoneExtracted(); // кость попала на склад
@@ -390,6 +413,7 @@ public partial class Tile : Panel
         _bulldozerSprite.Position = new Vector2(startX, centerY);
         _bulldozerSprite.Visible = true;
         _bulldozerSprite.Play("moving");
+        AudioManager.Instance?.PlayFor("bulldozer", _bulldozerSprite, 1.1f, 0.35f);
         
         var tween = CreateTween();
         tween.TweenProperty(_bulldozerSprite, "position:x", endX, 1.0f); 
@@ -506,8 +530,35 @@ public partial class Tile : Panel
             _progressBar.Visible = false;
         }
 
+        // Кость ещё в земле — наклейка "кость в раскопе" на верхней грани
+        string stickerPath = HasExtractableFinding ? FossilStickers.Find(_loot.ResourceId, _tileSet, HashCoordinates(GridPosition.X, GridPosition.Y, 13)) : null;
+        // Наклейка — это картинка плитки 128×128 с пятном земли. Старые картинки
+        // кости в той же папке dig/ (другого размера) показываются по-старому.
+        Texture2D stickerTex = stickerPath != null ? GD.Load<Texture2D>(stickerPath) : null;
+        if (stickerTex != null && (stickerTex.GetWidth() != 128 || stickerTex.GetHeight() != 128))
+        {
+            stickerTex = null;
+            stickerPath = null;
+        }
+        if (stickerPath != null)
+        {
+            _stickerSprite.Texture = stickerTex;
+            // Пятно земли на наклейке — по центру холста 128×128; ставим его
+            // в центр верхней грани текущей стадии
+            _stickerSprite.Position = TopFaceCenter;
+            _stickerSprite.Visible = true;
+        }
+        else
+        {
+            _stickerSprite.Visible = false;
+        }
+
         // Находка (кость или собираемый предмет)
-        if ((HasExtractableFinding || HasCollectableFinding) && _loot != null)
+        if (stickerPath != null)
+        {
+            _findingSprite.Visible = false;
+        }
+        else if ((HasExtractableFinding || HasCollectableFinding) && _loot != null)
         {
             // Извлечённая кость лежит на плитке уже "чистой" — её обычным
             // спрайтом, а не видом "в земле"
@@ -687,9 +738,27 @@ public partial class Tile : Panel
     private string _loadedDiggerKey = "";
     private string _loadedExtractorKey = "";
 
+    // Номер загруженного набора анимации — по нему выбирается кадр звука удара
+    private int _diggerSet = 1;
+    private int _extractorSet = 1;
+
+    // Кадр (с 0), на котором лопата/кирка касается земли, для каждого набора.
+    // Звук лопаты начинается чуть раньше касания: пик хруста — через ~0.25 с от начала файла.
+    private static readonly System.Collections.Generic.Dictionary<int, int> DiggerHitFrames = new() { [1] = 7, [2] = 5 };
+    private static readonly System.Collections.Generic.Dictionary<int, int> ExtractorHitFrames = new() { [1] = 5, [2] = 6 };
+
+    private static int HitFrame(System.Collections.Generic.Dictionary<int, int> table, int set, AnimatedSprite2D sprite)
+    {
+        if (table.TryGetValue(set, out int frame)) return frame;
+        // Новый набор без настройки — примерно на 60% цикла
+        int count = sprite.SpriteFrames.GetFrameCount(sprite.Animation);
+        return Mathf.Max(0, (int)(count * 0.6f));
+    }
+
     private void LoadDiggerAnimation()
     {
         int set = WorkerAnimations.PickSet(WorkerAnimations.Digger, _tileSet, HashCoordinates(GridPosition.X, GridPosition.Y, 7));
+        _diggerSet = set;
         string key = $"{_tileSet}|{set}";
         if (_loadedDiggerKey == key) return;
 
@@ -700,6 +769,7 @@ public partial class Tile : Panel
     private void LoadExtractorAnimation()
     {
         int set = WorkerAnimations.PickSet(WorkerAnimations.Extractor, _tileSet, HashCoordinates(GridPosition.X, GridPosition.Y, 8));
+        _extractorSet = set;
         string key = $"{_tileSet}|{set}";
         if (_loadedExtractorKey == key) return;
 

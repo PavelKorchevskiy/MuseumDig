@@ -31,6 +31,8 @@ private OfflineIncomeUI _offlineIncomeUI;
         // прямо в _Ready() каждого экрана.
         LocalizationManager.SetLanguage("ru"); // или "en"
 
+        AudioManager.Instance?.PlayPlaylist("museum");
+
          _background = new MuseumBackground { Name = "MuseumBackground" };
         AddChild(_background);
         _background.Setup(this);
@@ -97,7 +99,7 @@ private OfflineIncomeUI _offlineIncomeUI;
             int catchUpIncome = MuseumSystem.Instance?.CalculateVisitorCatchUpIncome(elapsed) ?? 0;
             if (catchUpIncome > 0)
             {
-                Wallet.Instance?.AddCoins(catchUpIncome);
+                Wallet.Instance?.AddCoins(catchUpIncome, playSound: false);
 
                 // Догонка идёт в зачёт заданий так же, как обычные входы посетителей
                 int ticketPrice = Math.Max(1, MuseumSystem.Instance.GetVisitorTicketPrice());

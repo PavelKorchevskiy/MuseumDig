@@ -220,7 +220,7 @@ public partial class SaveSystem : Node
 
                 if (offlineIncome > 0)
                 {
-                    Wallet.Instance?.AddCoins(offlineIncome);
+                    Wallet.Instance?.AddCoins(offlineIncome, playSound: false);
                     PendingOfflineIncomeToShow = offlineIncome;
                     GD.Print($"[SaveSystem] 💰 Офлайн-доход: +{offlineIncome} монет (прошло {elapsed} сек)");
                 }
