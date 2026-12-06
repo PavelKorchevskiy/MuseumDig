@@ -4,8 +4,9 @@ using System.Collections.Generic;
 /// <summary>
 /// Наклейки "кость в земле" для плиток с ещё не извлечённой костью.
 ///
-///   res://assets/museum/items/&lt;коллекция&gt;/dig/&lt;часть&gt;.png
+///   res://assets/museum/items/&lt;коллекция&gt;/dig/&lt;часть&gt;.png  или  &lt;часть&gt;_&lt;n&gt;.png
 ///       своя наклейка части — уже в цветах земли той локации, где этот динозавр;
+///       вариантов _1, _2… может быть несколько — выбирается по координатам плитки;
 ///   res://assets/tiles/[&lt;набор&gt;/]fossils/&lt;вид&gt;_&lt;n&gt;.png
 ///       общие наклейки (skull_1, body_1, body_2, tail_1…) рядом с тайлами набора;
 ///       луг — прямо в res://assets/tiles/fossils/, как и сами тайлы луга.
@@ -27,7 +28,10 @@ public static class FossilStickers
 
         string part = fossil.Id.Substring(fossil.CollectionId.Length + 1);
 
-        string own = $"res://assets/museum/items/{fossil.CollectionId}/dig/{part}.png";
+        string ownFolder = $"res://assets/museum/items/{fossil.CollectionId}/dig/";
+        int ownCount = Count(ownFolder, part);
+        if (ownCount > 0) return $"{ownFolder}{part}_{1 + (int)((uint)hash % (uint)ownCount)}.png";
+        string own = $"{ownFolder}{part}.png";
         if (ResourceLoader.Exists(own)) return own;
 
         string kind = part.StartsWith("skull") ? "skull" : part.StartsWith("tail") ? "tail" : "body";

@@ -198,7 +198,8 @@ public static class GameData
             description: "Plesiosaurus is a genus of extinct, large marine sauropterygian reptile that lived during the Early Jurassic.",
             locationId: "undoria",
             rarity: Rarity.Rare,
-            size: new Vector2I(3, 3)
+            size: new Vector2I(3, 3),
+            parts: new[] { "skull", "body_front", "body_back", "tail" }
         );
     }
 
@@ -210,7 +211,8 @@ public static class GameData
             description: "Allosaurus is a genus of theropod dinosaur that lived 155 to 143 million years ago during the late Jurassic period.",
             locationId: "morrison",
             rarity: Rarity.Uncommon,
-            size: new Vector2I(5, 5)
+            size: new Vector2I(5, 5),
+            parts: new[] { "skull", "body_front", "body_back", "tail_front", "tail_back" }
         );
     }
 
@@ -246,7 +248,8 @@ public static class GameData
             description: "Stegosaurus is a genus of extinct herbivorous four-legged armored dinosaurs from the Late Jurassic.",
             locationId: "morrison",
             rarity: Rarity.Uncommon,
-            size: new Vector2I(5, 5)
+            size: new Vector2I(5, 5),
+            parts: new[] { "skull", "body_front", "body_back", "tail" }
         );
     }
 
@@ -402,7 +405,8 @@ public static class GameData
             LootTable = new List<LootEntry>()
             {
                 CreateLoot("ichthyosaurus_skull", 0.025f), CreateLoot("ichthyosaurus_body", 0.025f), CreateLoot("ichthyosaurus_tail", 0.025f),
-                CreateLoot("plesiosaurus_skull", 0.02f), CreateLoot("plesiosaurus_body", 0.02f), CreateLoot("plesiosaurus_tail", 0.02f),
+                CreateLoot("plesiosaurus_skull", 0.02f), CreateLoot("plesiosaurus_body_front", 0.02f),
+                CreateLoot("plesiosaurus_body_back", 0.02f), CreateLoot("plesiosaurus_tail", 0.02f),
                 CreateLoot("gold_nugget", 0.12f), CreateLoot("precious_gem", 0.05f),
                 // Конкреции
             CreateLoot("common_concretion", 0.15f),
@@ -455,18 +459,14 @@ public static class GameData
     TileHpGrowthPerRow = 1.50f,
     LootTable = new List<LootEntry>()
     {
-        // Stegosaurus collection (rare)
-        CreateLoot("stegosaurus_skull", 0.02f), 
-        CreateLoot("stegosaurus_body", 0.02f), 
-        CreateLoot("stegosaurus_tail", 0.02f),
-        
-        // Allosaurus collection (rare) - уже есть у вас
-        CreateLoot("allosaurus_skull", 0.025f), 
-        CreateLoot("allosaurus_body", 0.025f), 
-        CreateLoot("allosaurus_tail", 0.025f),
-        
-        
-        
+        // Стегозавр (4 части) и аллозавр (5 частей) чередуются: кости
+        // разыгрываются по порядку до первого выпавшего
+        CreateLoot("stegosaurus_skull", 0.02f),      CreateLoot("allosaurus_skull", 0.025f),
+        CreateLoot("stegosaurus_body_front", 0.02f), CreateLoot("allosaurus_body_front", 0.025f),
+        CreateLoot("stegosaurus_body_back", 0.02f),  CreateLoot("allosaurus_body_back", 0.025f),
+        CreateLoot("stegosaurus_tail", 0.02f),       CreateLoot("allosaurus_tail_front", 0.025f),
+                                                     CreateLoot("allosaurus_tail_back", 0.025f),
+
         // Premium resources
         CreateLoot("gold_nugget", 0.15f), 
         CreateLoot("precious_gem", 0.08f),

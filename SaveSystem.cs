@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 
 public partial class SaveSystem : Node
@@ -98,6 +99,9 @@ public partial class SaveSystem : Node
         if (SkillSystem.Instance != null)
         {
                     data.ProgressData = ProgressSystem.Instance.GetSaveData();
+        // Открытые предметы читаются при загрузке из этих полей — пишем и сюда
+        data.UnlockedCollections = new HashSet<string>(ProgressSystem.Instance.UnlockedCollections);
+        data.UnlockedResources = new HashSet<string>(ProgressSystem.Instance.UnlockedResources);
         data.SkillLevels = SkillSystem.Instance.GetSaveData();
         data.AvailableSkillPoints = SkillSystem.Instance.GetAvailablePoints();
         }
@@ -183,6 +187,17 @@ public partial class SaveSystem : Node
                 GD.PrintErr("Save data is null!");
                 return;
             }
+
+            // Старые сохранения хранили открытые предметы только в ProgressData,
+            // а загрузка читала пустые UnlockedCollections/UnlockedResources —
+            // открытия терялись. Достаём их оттуда.
+            data.UnlockedCollections ??= new HashSet<string>();
+            data.UnlockedResources ??= new HashSet<string>();
+            data.UnlockedCollections.UnionWith(SaveMigration.ReadStringSet(data.ProgressData, "UnlockedCollections"));
+            data.UnlockedResources.UnionWith(SaveMigration.ReadStringSet(data.ProgressData, "UnlockedResources"));
+
+            // Разделённые на половины части скелетов
+            SaveMigration.Apply(data);
             
             if (Wallet.Instance != null) Wallet.Instance.SetCoins(data.Coins);
             if (FossilInventory.Instance != null) FossilInventory.Instance.LoadFromSaveData(data.FossilPieces);
