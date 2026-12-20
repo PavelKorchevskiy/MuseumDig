@@ -290,17 +290,9 @@ ui.loading.tip.11,In the “Fighting Dinosaurs” the Protoceratops is biting th
 ui.loading.tip.12,The first fossil eggs recognized as dinosaur eggs were found in the Gobi Desert in 1923.,"Первые яйца, в которых признали яйца динозавров, нашли в пустыне Гоби в 1923 году."
 ui.settings.about,About,Об игре
 ui.about.version,Version {0},Версия {0}
-ui.about.copyright,© 2026 Your Name. All rights reserved.,© 2026 Ваше имя. Все права защищены.
+ui.about.copyright,© 2026 Pavel Karcheuski. All rights reserved.,© 2026 Павел Корчевский. Все права защищены.
 ui.about.credits_title,Credits,Благодарности
-ui.about.credits,"Game design & code: Your Name
-Pixel art: Your Name (with PixelLab)
-Music: …
-Sound effects: …
-Fonts: …","Идея и код: Ваше имя
-Пиксель-арт: Ваше имя (с помощью PixelLab)
-Музыка: …
-Звуки: …
-Шрифты: …"
+ui.about.credits,"Game design & code: Pavel Karcheuski","Идея и код: Павел Корчевский"
 ui.about.made_with,Made with Godot Engine {0},Сделано на Godot Engine {0}
 ui.about.licenses,Licenses,Лицензии
 ui.about.back,Back,Назад
