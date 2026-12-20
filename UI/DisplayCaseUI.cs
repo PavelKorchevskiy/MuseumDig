@@ -89,6 +89,8 @@ public partial class DisplayCaseUI : CanvasLayer
         _currentPlacedFurniture = placed;
 
         _titleLabel.Text = placed.Furniture.DisplayName;
+        _pickResourceId = null;
+        _pickSlotIndex = -1;
 
         RenderSlots();
         RenderInventory();
@@ -98,6 +100,13 @@ public partial class DisplayCaseUI : CanvasLayer
 
         MobileUI.FocusCameraOnFurniture(this, room, placed, SheetTop);
     }
+
+    // Выбор картинки: null — обычный список «тип экспоната», иначе — сетка картинок
+    private string _pickResourceId;
+    private int _pickSlotIndex = -1;   // -1 — добавляем новый экспонат; >= 0 — меняем картинку в слоте
+
+    private const float SlotIconSize = 56f;
+    private const float PickIconSize = 96f;
 
     private void RenderSlots()
     {
@@ -113,18 +122,30 @@ public partial class DisplayCaseUI : CanvasLayer
             {
                 var item = _currentPlacedFurniture.Items[i];
                 var res = GameData.GetResource(item.ResourceId);
+                int slot = i;
 
-                var nameLabel = MobileUI.CreateLabel(res?.DisplayName ?? item.ResourceId,
-                    MobileUI.BodyFontSize, Colors.White, wrap: true);
-                nameLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-                nameLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-                hbox.AddChild(nameLabel);
+                // Картинка экспоната; если вариантов несколько — нажатием её можно сменить
+                bool canChange = ExhibitSprites.CountVariants(item.ResourceId) > 1;
+                var iconBtn = CreatePictureButton(ExhibitSprites.GetTexture(item.ResourceId, item.Variant), SlotIconSize);
+                iconBtn.Disabled = !canChange;
+                if (canChange) iconBtn.Pressed += () => OpenPicker(item.ResourceId, slot);
+                hbox.AddChild(iconBtn);
+
+                var info = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                info.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                info.AddChild(MobileUI.CreateLabel(res?.DisplayName ?? item.ResourceId,
+                    MobileUI.BodyFontSize, Colors.White, wrap: true));
+                if (canChange)
+                {
+                    info.AddChild(MobileUI.CreateLabel(LocalizationManager.Tr("ui.case.tap_to_change"),
+                        MobileUI.SmallFontSize - 4, MobileUI.MutedColor, wrap: true));
+                }
+                hbox.AddChild(info);
 
                 var removeBtn = MobileUI.CreateButton(LocalizationManager.Tr("ui.case.remove"),
                     MobileUI.DangerColor, MobileUI.RowButtonHeight, 130f);
                 removeBtn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-                string resId = item.ResourceId;
-                removeBtn.Pressed += () => RemoveItem(resId);
+                removeBtn.Pressed += () => RemoveItemAt(slot);
                 hbox.AddChild(removeBtn);
             }
             else
@@ -144,6 +165,12 @@ public partial class DisplayCaseUI : CanvasLayer
     {
         MobileUI.ClearChildren(_inventoryListContainer);
 
+        if (_pickResourceId != null)
+        {
+            RenderPicker();
+            return;
+        }
+
         var allItems = InventorySystem.Instance.GetAllItems();
         bool hasExhibits = false;
         bool isFull = _currentPlacedFurniture.Items.Count >= _currentPlacedFurniture.GetMaxCapacity();
@@ -156,6 +183,18 @@ public partial class DisplayCaseUI : CanvasLayer
                 hasExhibits = true;
 
                 var row = MobileUI.CreateRow(out var hbox);
+
+                var icon = new TextureRect
+                {
+                    Texture = ExhibitSprites.GetTexture(invItem.ResourceId, 1),
+                    CustomMinimumSize = new Vector2(SlotIconSize, SlotIconSize),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+                    SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                hbox.AddChild(icon);
 
                 var infoLabel = MobileUI.CreateLabel($"{res.DisplayName} (x{invItem.Amount})",
                     MobileUI.BodyFontSize, Colors.White, wrap: true);
@@ -175,7 +214,7 @@ public partial class DisplayCaseUI : CanvasLayer
                     addBtn = MobileUI.CreateButton(LocalizationManager.Tr("ui.case.add"),
                         MobileUI.PrimaryColor, MobileUI.RowButtonHeight, 150f);
                     string resId = invItem.ResourceId;
-                    addBtn.Pressed += () => AddItem(resId);
+                    addBtn.Pressed += () => OnAddPressed(resId);
                     TutorialTargets.Register($"case.add.{resId}", addBtn);
                 }
                 addBtn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -193,9 +232,131 @@ public partial class DisplayCaseUI : CanvasLayer
         }
     }
 
-    private void AddItem(string resourceId)
+    /// <summary>Шаг 1 — выбран тип. Если картинок несколько, шаг 2 — выбор картинки.</summary>
+    private void OnAddPressed(string resourceId)
     {
-        var newItem = new FoundItem(resourceId, 1);
+        // Во время обучения экран выбора не показываем: подсказка ждёт одну кнопку «Добавить»
+        bool inTutorial = TutorialSystem.Instance?.IsActive == true;
+        if (ExhibitSprites.CountVariants(resourceId) <= 1 || inTutorial)
+        {
+            AddItem(resourceId, 1);
+            return;
+        }
+        OpenPicker(resourceId, -1);
+    }
+
+    private void OpenPicker(string resourceId, int slotIndex)
+    {
+        _pickResourceId = resourceId;
+        _pickSlotIndex = slotIndex;
+        RenderInventory();
+        // Сетка картинок — в нижней части списка: прокручиваем к ней
+        _scroll.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, _inventoryListContainer);
+    }
+
+    private void ClosePicker()
+    {
+        _pickResourceId = null;
+        _pickSlotIndex = -1;
+        RenderInventory();
+    }
+
+    /// <summary>Шаг 2: сетка всех картинок выбранного типа.</summary>
+    private void RenderPicker()
+    {
+        var res = GameData.GetResource(_pickResourceId);
+        string titleKey = _pickSlotIndex >= 0 ? "ui.case.change_picture" : "ui.case.choose_picture";
+        _inventoryListContainer.AddChild(MobileUI.CreateLabel(
+            string.Format(LocalizationManager.Tr(titleKey), res?.DisplayName ?? _pickResourceId),
+            MobileUI.BodyFontSize, MobileUI.TitleColor, center: true, wrap: true));
+
+        var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 10);
+        _inventoryListContainer.AddChild(grid);
+
+        int current = _pickSlotIndex >= 0 && _pickSlotIndex < _currentPlacedFurniture.Items.Count
+            ? Mathf.Max(1, _currentPlacedFurniture.Items[_pickSlotIndex].Variant)
+            : 0;
+
+        int count = ExhibitSprites.CountVariants(_pickResourceId);
+        for (int v = 1; v <= count; v++)
+        {
+            int variant = v;
+            var btn = CreatePictureButton(ExhibitSprites.GetTexture(_pickResourceId, v), PickIconSize, selected: v == current);
+            btn.Pressed += () => OnPicturePicked(variant);
+            grid.AddChild(btn);
+        }
+
+        var backBtn = MobileUI.CreateButton("←  " + LocalizationManager.Tr("ui.case.back"),
+            MobileUI.NeutralColor, MobileUI.RowButtonHeight, 200f);
+        backBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        backBtn.Pressed += ClosePicker;
+        _inventoryListContainer.AddChild(backBtn);
+    }
+
+    private void OnPicturePicked(int variant)
+    {
+        string resourceId = _pickResourceId;
+        int slot = _pickSlotIndex;
+        _pickResourceId = null;
+        _pickSlotIndex = -1;
+
+        if (slot >= 0)
+        {
+            // Меняем картинку уже выставленного экспоната
+            if (slot < _currentPlacedFurniture.Items.Count)
+            {
+                _currentPlacedFurniture.Items[slot].Variant = variant;
+                AudioManager.Instance?.Play("place", -3f);
+                SaveSystem.Instance?.MarkDirty();
+                (GetTree().CurrentScene as Museum)?.RefreshRoomView();
+            }
+            RenderSlots();
+            RenderInventory();
+            return;
+        }
+
+        AddItem(resourceId, variant);
+    }
+
+    /// <summary>Квадратная кнопка с картинкой находки (selected — подсвеченная рамка).</summary>
+    private static Button CreatePictureButton(Texture2D texture, float size, bool selected = false)
+    {
+        var btn = new Button
+        {
+            CustomMinimumSize = new Vector2(size, size),
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+        };
+        var normal = MobileUI.MakeStyle(new Color(0.08f, 0.08f, 0.12f, 1f), 10,
+            selected ? 3 : 2, selected ? MobileUI.TitleColor : MobileUI.RowBorderColor);
+        var pressed = MobileUI.MakeStyle(new Color(0.16f, 0.16f, 0.24f, 1f), 10, 3, MobileUI.TitleColor);
+        btn.AddThemeStyleboxOverride("normal", normal);
+        btn.AddThemeStyleboxOverride("hover", normal);
+        btn.AddThemeStyleboxOverride("pressed", pressed);
+        btn.AddThemeStyleboxOverride("disabled", normal);
+        btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+        var icon = new TextureRect
+        {
+            Texture = texture,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        icon.OffsetLeft = 6; icon.OffsetTop = 6; icon.OffsetRight = -6; icon.OffsetBottom = -6;
+        btn.AddChild(icon);
+
+        MobileUI.AttachPressAnimation(btn);
+        return btn;
+    }
+
+    private void AddItem(string resourceId, int variant)
+    {
+        var newItem = new FoundItem(resourceId, 1) { Variant = variant };
 
         if (_currentPlacedFurniture.AddItem(newItem))
         {
@@ -211,19 +372,24 @@ public partial class DisplayCaseUI : CanvasLayer
         }
     }
 
-    private void RemoveItem(string resourceId)
+    private void RemoveItemAt(int index)
     {
-        var removed = _currentPlacedFurniture.RemoveItem(resourceId);
-        if (removed != null)
-        {
-            InventorySystem.Instance.AddItem(removed.ResourceId, removed.Amount);
-            RenderSlots();
-            RenderInventory();
-            SaveSystem.Instance?.MarkDirty();
+        var items = _currentPlacedFurniture.Items;
+        if (index < 0 || index >= items.Count) return;
 
-            var museum = GetTree().CurrentScene as Museum;
-            museum?.RefreshRoomView();
-        }
+        var removed = items[index];
+        items.RemoveAt(index);
+        InventorySystem.Instance.AddItem(removed.ResourceId, removed.Amount);
+
+        // Если как раз меняли картинку в этом слоте — выходим из выбора
+        if (_pickSlotIndex >= 0) { _pickResourceId = null; _pickSlotIndex = -1; }
+
+        RenderSlots();
+        RenderInventory();
+        SaveSystem.Instance?.MarkDirty();
+
+        var museum = GetTree().CurrentScene as Museum;
+        museum?.RefreshRoomView();
     }
 
     private void OnMovePressed()

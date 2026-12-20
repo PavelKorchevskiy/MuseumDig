@@ -32,4 +32,7 @@ public class FurnitureSaveData
     public string FurnitureType { get; set; }
     public List<FoundItem> DisplayCaseItems { get; set; }
     public bool IsFlipped { get; set; } = false;
+
+    /// <summary>Стадия окаменелости из осколков (1..4); 0 — не окаменелость.</summary>
+    public int FossilStage { get; set; } = 0;
 }

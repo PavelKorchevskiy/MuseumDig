@@ -32,7 +32,6 @@ public class VisitorManager
     public const float MinSpawnInterval = 1.0f; // не чаще раза в секунду, даже для огромного музея
     public const float MaxSpawnInterval = 3.0f; // не реже, даже для крошечного музея на старте
 
-    private int _visitorSpawnCounter = 0;
 
     private VisitorManager() { }
 
@@ -122,7 +121,6 @@ public class VisitorManager
             _visitors.Add(visitor);
 
             MuseumSystem.Instance?.OnVisitorEntered();
-            CheckAndResetTicketDrop();
 
             GD.Print($"[VisitorManager] 🚶 Новый посетитель вошёл на ({spawnPos.X},{spawnPos.Y})! Всего: {admittedCount + 1}/{maxVisitors}");
         }
@@ -222,14 +220,13 @@ public class VisitorManager
         return from;
     }
 
-    public bool CheckAndResetTicketDrop()
+    /// <summary>
+    /// Оставит ли посетитель билет на раскопки (бросается, когда он досмотрел экспонат).
+    /// Шанс — только от навыка «Шанс билета»: без него 0, на 1-м уровне 0,5 %, на 5-м 2,5 %.
+    /// </summary>
+    public bool RollTicketDrop()
     {
-        _visitorSpawnCounter++;
-        if (_visitorSpawnCounter >= 20)
-        {
-            _visitorSpawnCounter = 0;
-            return true;
-        }
-        return false;
+        float chance = SkillSystem.Instance?.GetModifier("ticket_drop_chance") ?? 0f;
+        return chance > 0f && GD.Randf() < chance;
     }
 }

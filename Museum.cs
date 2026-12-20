@@ -10,11 +10,13 @@ public partial class Museum : Node2D
     private bool _initialDisplayUpdated = false;
     private DisplayCaseUI _displayCaseUI;
     private CollectionExhibitUI _collectionExhibitUI;
+    private FossilExhibitUI _fossilExhibitUI;
     private ProgressUI _progressUI;
     private MuseumBackground _background;
     private MuseumTopBar _topBar;
 private MuseumBottomBar _bottomBar;
 private OfflineIncomeUI _offlineIncomeUI;
+private SaveNoticeUI _saveNoticeUI;
 
     // Таймстамп выхода со сцены музея (при переходе на раскопки) — хранится в
     // static-поле, т.к. сам Node уничтожается при смене сцены. Используется
@@ -66,6 +68,8 @@ private OfflineIncomeUI _offlineIncomeUI;
         uiLayer.AddChild(_displayCaseUI);
         _collectionExhibitUI = new CollectionExhibitUI { Name = "CollectionExhibitUI" };
         uiLayer.AddChild(_collectionExhibitUI);
+        _fossilExhibitUI = new FossilExhibitUI { Name = "FossilExhibitUI" };
+        uiLayer.AddChild(_fossilExhibitUI);
 
          _progressUI = new ProgressUI { Name = "ProgressUI" };
         uiLayer.AddChild(_progressUI);
@@ -81,6 +85,7 @@ private OfflineIncomeUI _offlineIncomeUI;
 
         // Попап офлайн-дохода - создаём поверх всего остального в этом же UI-слое
         _offlineIncomeUI = new OfflineIncomeUI(uiLayer);
+        _saveNoticeUI = new SaveNoticeUI(uiLayer); // создаётся позже — окажется поверх попапа дохода
 
         // Подтверждение покупки комнаты
         _roomPurchaseConfirm = new ConfirmOverlay(uiLayer,
@@ -153,6 +158,13 @@ private OfflineIncomeUI _offlineIncomeUI;
             if (offlineIncome > 0)
             {
                 _offlineIncomeUI?.Show(offlineIncome);
+            }
+
+            // Сохранение восстановлено из копии / не прочиталось — сообщаем игроку один раз
+            string saveNotice = SaveSystem.Instance?.ConsumeSaveNotice();
+            if (!string.IsNullOrEmpty(saveNotice))
+            {
+                _saveNoticeUI?.Show(saveNotice);
             }
         }
             VisitorManager.Instance?.ProcessDelta((float)delta);
@@ -312,6 +324,15 @@ private OfflineIncomeUI _offlineIncomeUI;
         if (_collectionExhibitUI != null && placed.Furniture is CollectionExhibit)
         {
             _collectionExhibitUI.Open(room, placed);
+        }
+    }
+
+    /// <summary>Панель окаменелости из осколков (Переместить / Разобрать / Дополнить).</summary>
+    public void OpenFossilExhibitUI(Room room, PlacedFurniture placed)
+    {
+        if (_fossilExhibitUI != null && placed.Furniture is FossilExhibit && !FossilExhibitSystem.IsAnimating(placed))
+        {
+            _fossilExhibitUI.Open(room, placed);
         }
     }
 

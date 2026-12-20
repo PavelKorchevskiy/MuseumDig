@@ -51,7 +51,7 @@ public static class SkillData
             MaxLevel = 5,
             CostPerLevel = new int[] { 1, 2, 3, 4, 5 },
             EffectType = "visitor_ticket_price",
-            ValuePerLevel = new float[] { 50, 60, 75, 100, 150 },
+            ValuePerLevel = new float[] { 25, 30, 38, 50, 75 }, // монеты за посетителя
             IsFlag = false
         });
 
@@ -119,7 +119,8 @@ public static class SkillData
             MaxLevel = 5,
             CostPerLevel = new int[] { 2, 3, 4, 5, 6 },
             EffectType = "ticket_drop_chance",
-            ValuePerLevel = new float[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f },
+            // Шанс, что посетитель, посмотрев экспонат, оставит билет. Без навыка — 0
+            ValuePerLevel = new float[] { 0.005f, 0.01f, 0.015f, 0.02f, 0.025f },
             IsFlag = false
         });
 

@@ -90,7 +90,7 @@ public class QuestSystem
     public const string StatDailySets = "daily_sets_completed";
 
     // ===== Баланс =====
-    public const int MinDailyReward = 100;          // нижний порог награды D
+    public const int MinDailyReward = 50;           // нижний порог награды D
     public const float RewardIncomeSeconds = 600f;  // награда = 10 минут дохода
     public const float GoldTargetSeconds = 900f;    // цель "золото с посетителей" = 15 минут дохода
     public const string DailyBonusItemId = "rare_concretion";
@@ -201,7 +201,7 @@ public class QuestSystem
         float incomePerSecond = MuseumSystem.Instance.GetEstimatedIncomePerSecond();
 
         _data.DailyDate = today;
-        _data.DailyBaseReward = Math.Max(MinDailyReward, Mathf.RoundToInt(incomePerSecond * RewardIncomeSeconds));
+        _data.DailyBaseReward = RoundReward(Math.Max(MinDailyReward, Mathf.RoundToInt(incomePerSecond * RewardIncomeSeconds)));
         _data.DailyVisitorGoldTarget = Math.Max(1, Mathf.RoundToInt(incomePerSecond * GoldTargetSeconds));
         _data.DailyProgress = new Dictionary<string, int>();
         _data.DailyClaimed = new List<string>();
@@ -210,6 +210,13 @@ public class QuestSystem
 
         GD.Print($"[Quests] 📅 Новый день {today}: награда за задание {_data.DailyBaseReward}, цель по золоту {_data.DailyVisitorGoldTarget}");
         SaveSystem.Instance?.MarkDirty();
+    }
+
+    /// <summary>Круглое число для награды: до 100 — кратно 5, до 1000 — 10, до 10 000 — 50, дальше — 100.</summary>
+    private static int RoundReward(int value)
+    {
+        int step = value < 100 ? 5 : value < 1000 ? 10 : value < 10000 ? 50 : 100;
+        return Math.Max(step, (int)Math.Round(value / (double)step) * step);
     }
 
     /// <summary>Сколько осталось до обновления заданий (до местной полуночи).</summary>

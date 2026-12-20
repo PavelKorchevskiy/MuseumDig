@@ -61,7 +61,8 @@ public partial class AudioManager : Node
         ["coins"] = new Sound { Files = new[] { "coins_1.wav", "coins_2.wav", "coins_3.wav" }, VolumeDb = -3f, MinInterval = 0.15f, MaxVoices = 2, ReplacesClick = true },
         ["place"] = new Sound { Files = new[] { "place_1.wav", "place_2.wav" }, VolumeDb = -4f, ReplacesClick = true },
         ["skill"] = new Sound { Files = new[] { "skill.wav" }, VolumeDb = 4f, PitchJitter = 0f, MaxVoices = 1, ReplacesClick = true },
-        ["rare_find"] = new Sound { Files = new[] { "rare_find.wav" }, VolumeDb = -6f, PitchJitter = 0f, MaxVoices = 1, MinInterval = 0.5f, ReplacesClick = true },
+        // Подбор находки: звук длится ~1.7 с, поэтому два голоса — иначе быстрый второй подбор был бы беззвучным
+        ["rare_find"] = new Sound { Files = new[] { "rare_find.wav" }, VolumeDb = -6f, PitchJitter = 0f, MaxVoices = 2, MinInterval = 0.2f, ReplacesClick = true },
         ["shovel"] = new Sound { Files = new[] { "shovel.wav" }, VolumeDb = -9f, PitchJitter = 0.08f, MinInterval = 0.08f, MaxVoices = 3 },
         ["pickaxe"] = new Sound { Files = new[] { "pickaxe_1.wav", "pickaxe_2.wav" }, VolumeDb = -9f, PitchJitter = 0.08f, MinInterval = 0.08f, MaxVoices = 3 },
         ["bulldozer"] = new Sound { Files = new[] { "bulldozer.wav" }, VolumeDb = -8f, PitchJitter = 0f, MaxVoices = 2 },

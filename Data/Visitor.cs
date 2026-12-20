@@ -50,6 +50,46 @@ public partial class Visitor : Control
     private TextureRect _sprite;
     private float _animTimer = 0f;
     private float _frameDuration = 0.3f;
+
+    // === Внешности и число кадров берутся из файлов ===
+    // Папки assets/museum/visitors/1, 2, 3… — подряд, пока есть walk_se_0.png.
+    // Кадров в анимации столько, сколько файлов <состояние>_<направление>_N.png
+    // (у старых посетителей по 4, у новых из генератора — сколько получилось).
+    private const string VisitorsDir = "res://assets/museum/visitors/";
+    private static int _variantCount = -1;
+    private static readonly Dictionary<string, int> _frameCounts = new();
+
+    // Ходьба: полный цикл шагов за 1 с при любом числе кадров (шаг на клетку — 0,5 с).
+    // Ожидание и рассматривание: 0,2 с на кадр.
+    private const float WalkCycleSeconds = 1.0f;
+    private const float IdleFrameSeconds = 0.2f;
+
+    private static int VariantCount()
+    {
+        if (_variantCount > 0) return _variantCount;
+        int n = 0;
+        while (n < 99 && ResourceLoader.Exists($"{VisitorsDir}{n + 1}/walk_se_0.png")) n++;
+        _variantCount = Mathf.Max(1, n);
+        return _variantCount;
+    }
+
+    private static string PickVisitorFolder()
+    {
+        return ((int)(GD.Randi() % (uint)VariantCount()) + 1).ToString();
+    }
+
+    private int FrameCount()
+    {
+        string key = $"{_visitorFolder}/{_currentState}_{_currentBaseDir}";
+        if (!_frameCounts.TryGetValue(key, out int n))
+        {
+            n = 0;
+            while (n < 64 && ResourceLoader.Exists($"{VisitorsDir}{key}_{n}.png")) n++;
+            n = Mathf.Max(1, n);
+            _frameCounts[key] = n;
+        }
+        return n;
+    }
     private int _currentFrame = 0;
     private string _currentState = "idle";
     private string _currentBaseDir = "se";
@@ -82,8 +122,7 @@ public partial class Visitor : Control
         _globalCell = startGlobalCell;
         _currentRoomId = startRoomId;
 
-        int randomVariant = (int)(GD.Randi() % 3) + 1;
-        _visitorFolder = randomVariant.ToString();
+        _visitorFolder = PickVisitorFolder();
 
         // GD.Print($"[Visitor] Спавн посетителя. Внешность: папка {_visitorFolder}");
 
@@ -112,8 +151,7 @@ public partial class Visitor : Control
         _globalCell = startGlobalCell;
         _currentRoomId = null;
 
-        int randomVariant = (int)(GD.Randi() % 3) + 1;
-        _visitorFolder = randomVariant.ToString();
+        _visitorFolder = PickVisitorFolder();
 
         _path.Clear();
         _pathIndex = 0;
@@ -390,6 +428,13 @@ public partial class Visitor : Control
             new Vector2I(1, 0), new Vector2I(-1, 0),
             new Vector2I(0, 1), new Vector2I(0, -1)
         };
+        // Случайный порядок соседей: из равных по длине путей выбирается
+        // случайный — например, фонтан на площади обходят то слева, то справа.
+        for (int i = directions.Length - 1; i > 0; i--)
+        {
+            int j = (int)(GD.Randi() % (uint)(i + 1));
+            (directions[i], directions[j]) = (directions[j], directions[i]);
+        }
 
         while (queue.Count > 0)
         {
@@ -473,6 +518,7 @@ public partial class Visitor : Control
         {
             bool isInteresting = false;
             if (placed.Furniture is CollectionExhibit) isInteresting = true; 
+            else if (placed.Furniture is FossilExhibit) isInteresting = true;
             else if (placed.Furniture is DisplayCase) isInteresting = placed.GetAllItems().Count > 0; 
 
             if (!isInteresting) continue;
@@ -557,10 +603,12 @@ public partial class Visitor : Control
     private void UpdateAnimation(float delta)
     {
         _animTimer += delta;
+        int frames = FrameCount();
+        _frameDuration = _currentState == "walk" ? WalkCycleSeconds / frames : IdleFrameSeconds;
         if (_animTimer >= _frameDuration)
         {
             _animTimer = 0f;
-            _currentFrame = (_currentFrame + 1) % 4;
+            _currentFrame = (_currentFrame + 1) % frames;
             ApplyFrameToSprite();
         }
     }
@@ -570,6 +618,8 @@ public partial class Visitor : Control
         if (_sprite == null) return;
 
         string stateDir = _currentBaseDir;
+        // У разных анимаций разное число кадров: номер не должен выйти за край
+        _currentFrame %= FrameCount();
         string texturePath = $"res://assets/museum/visitors/{_visitorFolder}/{_currentState}_{stateDir}_{_currentFrame}.png";
 
         if (ResourceLoader.Exists(texturePath))
@@ -599,7 +649,7 @@ public partial class Visitor : Control
     {
         if (VisitorManager.Instance == null) return;
         
-        bool shouldDrop = VisitorManager.Instance.CheckAndResetTicketDrop();
+        bool shouldDrop = VisitorManager.Instance.RollTicketDrop();
         if (!shouldDrop) return;
 
         // Вся логика выбора локации теперь в LocationSystem

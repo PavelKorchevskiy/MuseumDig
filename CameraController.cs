@@ -34,9 +34,10 @@ public partial class CameraController : Camera2D
     [Export] public float WheelZoomStep = 0.12f;
 
     /// <summary>
-    /// Сколько клеток вокруг музея разрешено показывать камерой.
-    /// Если по краям экрана появляется пустота — уменьшите значение
-    /// (или увеличьте BorderThickness в MuseumBackground).
+    /// Насколько далеко от музея (в клетках) может уехать центр экрана при
+    /// сильном приближении. За край травы камера не выходит никогда — это
+    /// отдельное ограничение (ClampToGrass), ширину травы MuseumBackground
+    /// подбирает под экран и минимальный зум.
     /// </summary>
     [Export] public int BoundsMarginCells = 8;
 
@@ -393,7 +394,43 @@ public partial class CameraController : Camera2D
         float x = (min.X <= max.X) ? Mathf.Clamp(position.X, min.X, max.X) : center.X;
         float y = (min.Y <= max.Y) ? Mathf.Clamp(position.Y, min.Y, max.Y) : center.Y;
 
-        return new Vector2(x, y);
+        return ClampToGrass(new Vector2(x, y), half);
+    }
+
+    /// <summary>Небольшой отступ от края травы (в клетках), чтобы не мелькал фон.</summary>
+    private const float GrassEdgeInset = 0.25f;
+
+    /// <summary>
+    /// Держит экран целиком над травой. Трава — ромб на экране, поэтому
+    /// ограничение считается в координатах сетки: углы экрана отстоят от его
+    /// центра на half.X/64 + half.Y/32 клетки по X и по Y сетки. Центр
+    /// зажимается в ромб травы, уменьшенный на этот запас, и камера скользит
+    /// вдоль наклонных краёв, а не упирается в них.
+    /// </summary>
+    private Vector2 ClampToGrass(Vector2 position, Vector2 half)
+    {
+        if (!MuseumBackground.GrassReady) return position;
+        var grass = MuseumBackground.GrassRect;
+
+        float halfW = IsoUtils.TileWidth / 2f;
+        float halfH = IsoUtils.TileHeight / 2f;
+
+        // Экран → непрерывные координаты сетки (точка (x, y) — верхняя вершина клетки)
+        float diff = (position.X - GridOffsetX - halfW) / halfW;   // gx - gy
+        float sum = (position.Y - GridOffsetY) / halfH;            // gx + gy
+        float gx = (sum + diff) / 2f;
+        float gy = (sum - diff) / 2f;
+
+        float m = half.X / IsoUtils.TileWidth + half.Y / IsoUtils.TileHeight + GrassEdgeInset;
+
+        float minGx = grass.Position.X + m, maxGx = grass.End.X - m;
+        float minGy = grass.Position.Y + m, maxGy = grass.End.Y - m;
+        gx = minGx <= maxGx ? Mathf.Clamp(gx, minGx, maxGx) : (grass.Position.X + grass.End.X) / 2f;
+        gy = minGy <= maxGy ? Mathf.Clamp(gy, minGy, maxGy) : (grass.Position.Y + grass.End.Y) / 2f;
+
+        return new Vector2(
+            GridOffsetX + halfW + (gx - gy) * halfW,
+            GridOffsetY + (gx + gy) * halfH);
     }
 
     // ===================== Инерция =====================
@@ -429,6 +466,15 @@ public partial class CameraController : Camera2D
         if (placement != null)
         {
             placement.OnWorldTap(world);
+            return;
+        }
+
+        // Выпавший билет лежит поверх зала: тап по нему только собирает билет,
+        // меню витрины или скелета под ним не открывается
+        var ticket = DroppedTicket.FindAt(GetTree(), world);
+        if (ticket != null)
+        {
+            ticket.Collect();
             return;
         }
 

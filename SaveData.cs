@@ -10,6 +10,12 @@ public class LocationSaveData
 
 public class SaveData
 {
+	// Версия формата сохранения (см. SaveSystem.CurrentSaveVersion); 0 — старые сохранения
+	public int SaveVersion { get; set; } = 0;
+
+	// Версия игры, которой сделано сохранение (для разбора жалоб)
+	public string GameVersion { get; set; } = "";
+
 	public int Coins { get; set; } = 0;
 	
 	public LocationSaveData LocationData { get; set; } = new();
@@ -36,6 +42,9 @@ public class SaveData
 
 	// Обучение
 	public TutorialSaveData TutorialData { get; set; } = new();
+
+	// Окаменелости из осколков: найденные осколки, происхождение конкреций
+	public FossilExhibitSaveData FossilExhibits { get; set; } = new();
 
 	public long LastSaveTimestamp { get; set; } = 0;
 }

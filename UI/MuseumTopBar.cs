@@ -170,6 +170,16 @@ public partial class MuseumTopBar : Control
             TutorialSystem.Instance.StartGuide(this);
         };
         vbox.AddChild(tutorialBtn);
+
+        var aboutBtn = MobileUI.CreateButton(
+            "i   " + LocalizationManager.Tr("ui.settings.about"),
+            MobileUI.NeutralColor, MobileUI.RowButtonHeight, 220f);
+        aboutBtn.Pressed += () =>
+        {
+            _settingsMenu.Visible = false;
+            AboutUI.Open(GetTree());
+        };
+        vbox.AddChild(aboutBtn);
     }
 
     /// <summary>

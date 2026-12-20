@@ -67,7 +67,8 @@ public partial class ProgressUI : CanvasLayer
 
         // Кнопка сброса навыков — отдельной строкой, чтобы не тесниться под палец
         _resetButton = MobileUI.CreateButton(
-            LocalizationManager.Tr("ui.progress.reset_skills"), MobileUI.WarningColor, MobileUI.RowButtonHeight);
+            string.Format(LocalizationManager.Tr("ui.progress.reset_skills"), FormatCoins(SkillSystem.ResetCost)),
+            MobileUI.WarningColor, MobileUI.RowButtonHeight);
         _resetButton.Pressed += OnResetPressed;
         mainVBox.AddChild(_resetButton);
 
@@ -150,7 +151,22 @@ public partial class ProgressUI : CanvasLayer
         _resetButton.Modulate = canReset ? Colors.White : new Color(0.5f, 0.5f, 0.5f);
     }
 
+    private ConfirmOverlay _resetConfirm;
+
+    /// <summary>50 000 → «50 000» (пробел между тысячами).</summary>
+    private static string FormatCoins(int value) =>
+        value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' ');
+
     private void OnResetPressed()
+    {
+        // Сброс дорогой — сначала спрашиваем
+        _resetConfirm ??= new ConfirmOverlay(this, LocalizationManager.Tr("ui.progress.reset_confirm_button"), MobileUI.WarningColor);
+        _resetConfirm.Show(
+            string.Format(LocalizationManager.Tr("ui.progress.reset_confirm"), FormatCoins(SkillSystem.ResetCost)),
+            ConfirmReset);
+    }
+
+    private void ConfirmReset()
     {
         if (SkillSystem.Instance.ResetSkills())
         {

@@ -80,6 +80,7 @@ public partial class DigSite : Node2D
 
     // Константы камеры
     private const float CameraSpeed = 400f;           // Скорость движения клавишами (px/sec)
+    private const float CelebrationMinZoom = 0.4f;
     private const int BackgroundPadding = 6;           // Должно совпадать с PaddingTiles в DigSiteBackground
 
     public override void _Ready()
@@ -97,12 +98,19 @@ public partial class DigSite : Node2D
         TutorialTargets.RegisterProvider("dig.tile.intact", () => GetTileScreenRect(
             t => t.Stage == TileStage.Intact && t.Action == TileAction.None, preferCenter: true));
         TutorialTargets.RegisterProvider("dig.tile.finding", () => GetTileScreenRect(t => t.HasCollectableFinding));
+        // Только кость: в обучении рядом может лежать вторая конкреция
+        TutorialTargets.RegisterProvider("dig.tile.bone_finding", () => GetTileScreenRect(
+            t => t.HasCollectableFinding && t._loot != null && t._loot.IsBone));
+        // Конкреция на плитке (вторая конкреция в обучении)
+        TutorialTargets.RegisterProvider("dig.tile.concretion_finding", () => GetTileScreenRect(
+            t => t.HasCollectableFinding && t._loot != null
+                 && GameData.GetResource(t._loot.ResourceId) is ConcretionDefinition));
         TutorialTargets.RegisterProvider("dig.tile.bone", () => GetTileScreenRect(
             t => t.HasExtractableFinding && t.Action != TileAction.Extracting));
 
         _background = new DigSiteBackground();
         AddChild(_background);
-        _background.Setup(this, location);
+        _background.Setup(this, location, GetVisibleAreas(location));
 
         GenerateOrLoadGrid();
 
@@ -713,16 +721,8 @@ public partial class DigSite : Node2D
         if (_camera == null || _camp == null) return;
 
         Vector2 screen = GetViewport().GetVisibleRect().Size;
-        const float topInset = 130f; // верхняя панель + плашка находок
-        float spaceHeight = screen.Y / 2f - topInset;
-        // Лагерь целиком помещается и по ширине, и по высоте свободной области
-        float zoom = Mathf.Min(screen.X / (_camp.VisualSize.X + 20f), spaceHeight / (_camp.VisualSize.Y + 20f));
-        zoom = Mathf.Clamp(zoom, 0.4f, MaxZoom.X); // на празднике можно отдалиться сильнее обычного
-
-        // Центр свободной области (между верхней панелью и серединой экрана)
-        // на экране выше центра на (screen.Y/2 - (topInset + spaceHeight/2)) px
-        float screenShift = screen.Y / 2f - (topInset + spaceHeight / 2f);
-        Vector2 target = _camp.VisualCenter + new Vector2(0, screenShift / zoom);
+        GetCelebrationView(screen, new Rect2(_camp.VisualCenter - _camp.VisualSize / 2f, _camp.VisualSize),
+            out Vector2 target, out float zoom);
 
         _velocity = Vector2.Zero;
         _camera.PositionSmoothingEnabled = false;
@@ -772,6 +772,78 @@ public partial class DigSite : Node2D
         }
     }
 
+    /// <summary>
+    /// Прямоугольник, в котором ездит камера: обычная рамка фона вокруг поля плюс лагерь.
+    /// (Половина экрана с учётом зума вычитается в ClampPosition.)
+    /// </summary>
+    private static Rect2 ComputeCameraBounds(LocationDefinition location)
+    {
+        int gridWidth = location.GridWidth;
+        int gridHeight = location.GridHeight;
+
+        const float TileWidth = 128f;
+        const float TileHeight = 74f;
+        const float VerticalOffset = (128f - TileHeight) / 2f;
+
+        // Фон рисуется от -BackgroundPadding до gridWidth + BackgroundPadding - 1
+        int minGX = -BackgroundPadding;
+        int maxGX = gridWidth + BackgroundPadding - 1;
+        int minGY = -BackgroundPadding;
+        int maxGY = gridHeight + BackgroundPadding - 1;
+
+        // Крайние точки фона в мировых координатах (формула из UpdatePosition)
+        float bgMinX = (minGX - maxGY) * (TileWidth / 2f);    // Самая левая точка
+        float bgMaxX = (maxGX - minGY) * (TileWidth / 2f);    // Самая правая точка
+        float bgMinY = (minGX + minGY) * (TileHeight / 2f) - VerticalOffset;  // Самая верхняя
+        float bgMaxY = (maxGX + maxGY) * (TileHeight / 2f) - VerticalOffset;  // Самая нижняя
+
+        var bounds = new Rect2(bgMinX, bgMinY, bgMaxX - bgMinX, bgMaxY - bgMinY);
+        // Лагерь ниже обычной рамки фона — его тоже можно посмотреть
+        return bounds.Merge(DigCamp.GetCampRect(gridWidth, gridHeight).Grow(60f));
+    }
+
+    /// <summary>
+    /// Всё, что камера может показать: границы прокрутки (а если экран при самом
+    /// дальнем зуме больше них — область размером с экран) и вид на лагерь в конце
+    /// раскопок. Фон закрывает эти области плитками целиком.
+    /// </summary>
+    private List<Rect2> GetVisibleAreas(LocationDefinition location)
+    {
+        Vector2 screen = GetViewport().GetVisibleRect().Size;
+        var areas = new List<Rect2>();
+
+        Rect2 bounds = ComputeCameraBounds(location);
+        // Самый дальний зум — праздничный (после него камеру ещё можно подвигать)
+        Vector2 maxView = screen / Mathf.Max(Mathf.Min(MinZoom.X, CelebrationMinZoom), 0.01f);
+        Vector2 size = new Vector2(Mathf.Max(bounds.Size.X, maxView.X), Mathf.Max(bounds.Size.Y, maxView.Y));
+        areas.Add(new Rect2(bounds.GetCenter() - size / 2f, size));
+
+        GetCelebrationView(screen, DigCamp.GetCampRect(location.GridWidth, location.GridHeight),
+            out Vector2 target, out float zoom);
+        Vector2 view = screen / zoom;
+        areas.Add(new Rect2(target - view / 2f, view));
+
+        return areas;
+    }
+
+    /// <summary>
+    /// Куда и с каким зумом смотрит камера в конце раскопок: лагерь в верхней половине
+    /// экрана (нижнюю займёт окно итогов, сверху — верхняя панель с находками).
+    /// </summary>
+    private void GetCelebrationView(Vector2 screen, Rect2 camp, out Vector2 target, out float zoom)
+    {
+        const float topInset = 130f; // верхняя панель + плашка находок
+        float spaceHeight = screen.Y / 2f - topInset;
+        // Лагерь целиком помещается и по ширине, и по высоте свободной области
+        zoom = Mathf.Min(screen.X / (camp.Size.X + 20f), spaceHeight / (camp.Size.Y + 20f));
+        zoom = Mathf.Clamp(zoom, CelebrationMinZoom, MaxZoom.X); // на празднике можно отдалиться сильнее обычного
+
+        // Центр свободной области (между верхней панелью и серединой экрана)
+        // на экране выше центра на (screen.Y/2 - (topInset + spaceHeight/2)) px
+        float screenShift = screen.Y / 2f - (topInset + spaceHeight / 2f);
+        target = camp.GetCenter() + new Vector2(0, screenShift / zoom);
+    }
+
     private void SetupCamera(LocationDefinition location)
     {
         _camera = new Camera2D();
@@ -793,35 +865,10 @@ public partial class DigSite : Node2D
         CalculateCameraBounds(location);
     }
 
-        private void CalculateCameraBounds(LocationDefinition location)
+    private void CalculateCameraBounds(LocationDefinition location)
     {
-        int gridWidth = location.GridWidth;
-        int gridHeight = location.GridHeight;
-        
-        const float TileWidth = 128f;
-        const float TileHeight = 74f;
-        const float VerticalOffset = (128f - TileHeight) / 2f;
-        
-        // Фон рисуется от -BackgroundPadding до gridWidth + BackgroundPadding - 1
-        int minGX = -BackgroundPadding;
-        int maxGX = gridWidth + BackgroundPadding - 1;
-        int minGY = -BackgroundPadding;
-        int maxGY = gridHeight + BackgroundPadding - 1;
-        
-        // Крайние точки фона в мировых координатах (формула из UpdatePosition)
-        float bgMinX = (minGX - maxGY) * (TileWidth / 2f);    // Самая левая точка
-        float bgMaxX = (maxGX - minGY) * (TileWidth / 2f);    // Самая правая точка
-        float bgMinY = (minGX + minGY) * (TileHeight / 2f) - VerticalOffset;  // Самая верхняя
-        float bgMaxY = (maxGX + maxGY) * (TileHeight / 2f) - VerticalOffset;  // Самая нижняя
-
-        // Сырые границы мира — половину viewport'а (зависящую от текущего
-        // зума) вычитаем позже, в ClampPosition, а не здесь, иначе зум
-        // перестал бы работать корректно у краёв.
-        _bounds = new Rect2(bgMinX, bgMinY, bgMaxX - bgMinX, bgMaxY - bgMinY);
-        // Лагерь ниже обычной рамки фона — его тоже можно посмотреть
-        _bounds = _bounds.Merge(DigCamp.GetCampRect(gridWidth, gridHeight).Grow(60f));
+        _bounds = ComputeCameraBounds(location);
         _boundsReady = true;
-
-        GD.Print($"[DigSite] Границы фона: X=[{bgMinX:F0}, {bgMaxX:F0}], Y=[{bgMinY:F0}, {bgMaxY:F0}]");
+        GD.Print($"[DigSite] Границы камеры: {_bounds}");
     }
 }

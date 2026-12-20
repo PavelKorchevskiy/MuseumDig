@@ -109,6 +109,7 @@ public partial class Room : Resource
                 {
                     FurnitureType = placed.Furniture.GetType().Name,
                     IsFlipped = placed.IsFlipped,
+                    FossilStage = (placed.Furniture as FossilExhibit)?.Stage ?? 0,
                     DisplayCaseItems = new List<FoundItem>(placed.Items ?? new List<FoundItem>())
                 }
             });

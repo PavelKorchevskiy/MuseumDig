@@ -7,6 +7,7 @@ public static class GameData
     private static Dictionary<string, ResourceDefinition> _resources;
     private static Dictionary<string, CollectionDefinition> _collections;
     private static Dictionary<string, LocationDefinition> _locations;
+    private static Dictionary<string, FossilExhibitDefinition> _fossilExhibits;
 
         private static Dictionary<string, TicketDefinition> _tickets = new();
 
@@ -17,8 +18,10 @@ public static class GameData
         _resources = new Dictionary<string, ResourceDefinition>();
         _collections = new Dictionary<string, CollectionDefinition>();
         _locations = new Dictionary<string, LocationDefinition>();
+        _fossilExhibits = new Dictionary<string, FossilExhibitDefinition>();
 
         RegisterFossils();
+        RegisterFossilExhibits();
         RegisterMinerals();
         RegisterLocations();
         RegisterTickets();
@@ -34,6 +37,26 @@ public static class GameData
     
     public static List<LocationDefinition> GetAllLocations() => new List<LocationDefinition>(_locations.Values);
     public static List<CollectionDefinition> GetAllCollections() => new List<CollectionDefinition>(_collections.Values);
+
+    // ===== ОКАМЕНЕЛОСТИ ИЗ ОСКОЛКОВ =====
+    public static FossilExhibitDefinition GetFossilExhibit(string id) =>
+        id != null && _fossilExhibits.TryGetValue(id, out var def) ? def : null;
+
+    public static List<FossilExhibitDefinition> GetAllFossilExhibits() => new List<FossilExhibitDefinition>(_fossilExhibits.Values);
+
+    public static FossilExhibitDefinition GetFossilExhibitByShard(string shardId) =>
+        GetResource(shardId) is FossilShardDefinition shard ? GetFossilExhibit(shard.ExhibitId) : null;
+
+    /// <summary>Окаменелость, осколки которой встречаются в конкрециях этой локации.</summary>
+    public static FossilExhibitDefinition GetFossilExhibitForLocation(string locationId)
+    {
+        if (string.IsNullOrEmpty(locationId)) return null;
+        foreach (var def in _fossilExhibits.Values)
+        {
+            if (def.LocationId == locationId) return def;
+        }
+        return null;
+    }
 
         public static TicketDefinition GetTicket(string id)
     {
@@ -310,6 +333,53 @@ public static class GameData
         _resources["precious_gem"] = new MineralDefinition { Id = "precious_gem", DisplayName = "Precious Gem", Description = "A sparkling gemstone.", Type = ResourceType.Gem, Rarity = Rarity.Uncommon, BaseSellPrice = 60, MinDropAmount = 1, MaxDropAmount = 1 };
     }
 
+    private static void RegisterFossilExhibits()
+    {
+        // Сколько осколков на каждой картинке-«куче» (assets/museum/items/fossils/<id>/shards):
+        // копролит 8 (по 2 на стадию), «Сражающиеся динозавры» 24 (по 6), плезиозавр 20 (по 5).
+        // Размер — по подставке на картинке (у плит она вытянута вдоль одной оси).
+        // Картинки выровнены так, что нижний угол подставки — по центру холста.
+        RegisterFossilExhibit("trex_coprolite", "canada", totalShards: 8, size: new Vector2I(2, 2),
+            rarity: Rarity.Uncommon, shardPrice: 20, shardName: "T. rex Coprolite Shard",
+            dustScale: 1.0f, dustOffset: new Vector2(13, -15));
+        RegisterFossilExhibit("fighting_dinosaurs", "gobi", totalShards: 24, size: new Vector2I(2, 4),
+            rarity: Rarity.Epic, shardPrice: 30, shardName: "Fighting Dinosaurs Shard",
+            dustScale: 1.5f, dustOffset: new Vector2(32, -11));
+        RegisterFossilExhibit("polycotylus", "undoria", totalShards: 20, size: new Vector2I(5, 2),
+            rarity: Rarity.Rare, shardPrice: 25, shardName: "Polycotylus Slab Shard",
+            dustScale: 1.7f, dustOffset: new Vector2(-43, -19));
+    }
+
+    private static void RegisterFossilExhibit(string id, string locationId, int totalShards, Vector2I size,
+        Rarity rarity, int shardPrice, string shardName, float dustScale, Vector2 dustOffset)
+    {
+        string shardId = $"{id}_shard";
+        _fossilExhibits[id] = new FossilExhibitDefinition
+        {
+            Id = id,
+            NameKey = $"fossil.{id}.name",
+            DescriptionKey = $"fossil.{id}.desc",
+            LocationId = locationId,
+            ShardId = shardId,
+            TotalShards = totalShards,
+            Stages = 4,
+            Size = size,
+            Rarity = rarity,
+            DustScale = dustScale,
+            DustOffset = dustOffset
+        };
+        _resources[shardId] = new FossilShardDefinition
+        {
+            Id = shardId,
+            DisplayName = shardName,
+            Description = $"A fragment of an exhibit. Collect {totalShards} to complete it.",
+            Type = ResourceType.Bone,
+            Rarity = Rarity.Common,
+            BaseSellPrice = shardPrice,
+            ExhibitId = id
+        };
+    }
+
     private static void RegisterConcretions()
 {
     // Конкреция с обычными находками
@@ -347,6 +417,11 @@ public static class GameData
 }
 
     // ===== РЕГИСТРАЦИЯ ЛОКАЦИЙ =====
+    // LootTable задаёт, ЧТО можно найти на локации. Как часто — решает LootRoller
+    // (одинаково для всех локаций): находка в каждой пятой плитке; из находок
+    // 25 % конкреции (пятая часть из них — редкие), 15 % ценности, 60 % кости.
+    // Числа у костей и конкреций больше не используются; у ценностей (золото,
+    // камни, янтарь, яйца) — это их пропорция внутри своих 15 %.
     private static void RegisterLocations()
     {
         _locations["canada"] = new LocationDefinition
@@ -389,8 +464,8 @@ public static class GameData
                 CreateLoot("therizinosaurus_skull", 0.015f), CreateLoot("therizinosaurus_body", 0.015f), CreateLoot("therizinosaurus_tail", 0.015f),
                 CreateLoot("dino_egg", 0.06f), CreateLoot("gold_nugget", 0.12f), CreateLoot("precious_gem", 0.05f),
                 // Конкреции
-            CreateLoot("common_concretion", 0.95f),
-            CreateLoot("rare_concretion", 0.95f),
+            CreateLoot("common_concretion", 0.15f),
+            CreateLoot("rare_concretion", 0.05f),
             
             // Янтарь
             CreateLoot("amber", 0.03f)
@@ -470,7 +545,10 @@ public static class GameData
         // Premium resources
         CreateLoot("gold_nugget", 0.15f), 
         CreateLoot("precious_gem", 0.08f),
-        CreateLoot("dino_egg", 0.05f)
+        CreateLoot("dino_egg", 0.05f),
+        // Конкреции
+        CreateLoot("common_concretion", 0.15f),
+        CreateLoot("rare_concretion", 0.05f)
     }
 };
 
@@ -495,7 +573,10 @@ public static class GameData
                 CreateLoot("spinosaurus_tail_back", 0.025f), CreateLoot("carcharodontosaurus_tail_back", 0.025f),
 
                 CreateLoot("gold_nugget", 0.15f),
-                CreateLoot("precious_gem", 0.07f)
+                CreateLoot("precious_gem", 0.07f),
+                // Конкреции
+                CreateLoot("common_concretion", 0.15f),
+                CreateLoot("rare_concretion", 0.05f)
             }
         };
     }

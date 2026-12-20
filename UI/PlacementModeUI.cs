@@ -447,6 +447,7 @@ public partial class PlacementModeUI : Node2D
             centerY - realHeight);
 
         _ghostSprite.Modulate = canPlace ? new Color(1, 1, 1, 0.6f) : new Color(1, 0.3f, 0.3f, 0.6f);
+        UpdateGhostFossilLayer(realWidth, realHeight);
 
         int zAnchorX = globalX + _furnitureToPlace.Size.X / 2;
         int zAnchorY = globalY + _furnitureToPlace.Size.Y / 2;
@@ -455,11 +456,47 @@ public partial class PlacementModeUI : Node2D
         _ghostSprite.Visible = true;
     }
 
+    /// <summary>У окаменелости из осколков призрак = подставка + текущая стадия (дочерний слой).</summary>
+    private void UpdateGhostFossilLayer(float width, float height)
+    {
+        var layer = _ghostSprite.GetNodeOrNull<TextureRect>("FossilStage");
+        string path = _furnitureToPlace is FossilExhibit fossil && fossil.Definition != null
+            ? fossil.Definition.StagePath(fossil.Stage)
+            : null;
+
+        if (path == null || !ResourceLoader.Exists(path))
+        {
+            if (layer != null) layer.Visible = false;
+            return;
+        }
+
+        if (layer == null)
+        {
+            layer = new TextureRect
+            {
+                Name = "FossilStage",
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspect
+            };
+            _ghostSprite.AddChild(layer);
+        }
+        layer.Texture = GD.Load<Texture2D>(path);
+        layer.Position = Vector2.Zero;
+        layer.Size = new Vector2(width, height);
+        layer.Visible = true;
+    }
+
     private string GetFurnitureTexturePath(Furniture furniture)
     {
         if (furniture is CollectionExhibit)
         {
             return $"res://assets/museum/items/{furniture.TypeId}/full.png";
+        }
+
+        if (furniture is FossilExhibit fossil && fossil.Definition != null)
+        {
+            return fossil.Definition.StandPath; // стадия кладётся сверху (UpdateGhostFossilLayer)
         }
 
         if (furniture.TypeId == "display_case_1x1")

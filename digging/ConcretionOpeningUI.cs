@@ -12,7 +12,7 @@ public partial class ConcretionOpeningUI : CanvasLayer
     private Label _titleLabel;
     private Label _progressLabel;
     private ProgressBar _progressBar;
-    private Button _hitButton;
+    private Label _hintLabel;   // «Нажимайте на конкрецию» — бьём тапом по самой конкреции
     private Button _closeButton;
     private Button _nextButton;  // === НОВОЕ: Кнопка "Следующая" ===
 
@@ -107,6 +107,11 @@ public partial class ConcretionOpeningUI : CanvasLayer
         _concretionSprite.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
         _concretionSprite.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         _concretionSprite.PivotOffset = new Vector2(128, 128);
+        // Удар молотком — тап по самой конкреции
+        _concretionSprite.MouseFilter = Control.MouseFilterEnum.Stop;
+        _concretionSprite.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        _concretionSprite.GuiInput += OnConcretionInput;
+        TutorialTargets.Register("concretion.hit", _concretionSprite);
         
         // Загружаем первый кадр конкреции
         string shortName = _concretionId.Replace("_concretion", "");
@@ -144,15 +149,13 @@ public partial class ConcretionOpeningUI : CanvasLayer
         _progressBar.CustomMinimumSize = new Vector2(0, 20);
         vbox.AddChild(_progressBar);
 
-        // Кнопка "Ударить молотком" с локализацией
-        _hitButton = new Button();
-        string hitButtonText = LocalizationManager.Tr("ui.concretion.hit_button");
-        _hitButton.Text = hitButtonText;
-        _hitButton.CustomMinimumSize = new Vector2(0, 100);
-        TutorialTargets.Register("concretion.hit", _hitButton);
-        _hitButton.AddThemeFontSizeOverride("font_size", 20);
-        _hitButton.Pressed += OnHitButtonPressed;
-        vbox.AddChild(_hitButton);
+        // Подсказка вместо кнопки удара
+        _hintLabel = new Label();
+        _hintLabel.Text = LocalizationManager.Tr("ui.concretion.hit_button");
+        _hintLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _hintLabel.AddThemeFontSizeOverride("font_size", 20);
+        _hintLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.75f));
+        vbox.AddChild(_hintLabel);
 
         // === НОВОЕ: Кнопка "Следующая" ПЕРЕД кнопкой закрытия (изначально скрыта) ===
         _nextButton = new Button();
@@ -218,9 +221,21 @@ public partial class ConcretionOpeningUI : CanvasLayer
     // раньше запускали раскрытие повторно и выдавали несколько находок за одну.
     private bool _isOpening = false;
 
-    private void OnHitButtonPressed()
+    private void OnConcretionInput(InputEvent @event)
+    {
+        // Касание на телефоне приходит и как мышь (эмуляция), поэтому слушаем только мышь
+        if (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+        {
+            _concretionSprite.AcceptEvent();
+            Hit();
+        }
+    }
+
+    private void Hit()
     {
         if (_isOpening) return;
+        if (_nextButton.Visible) return;   // уже раскрыта — ждём «Следующая»
+        AudioManager.Instance?.Play("pickaxe", -4f);
 
         _currentHits++;
         
@@ -233,7 +248,7 @@ public partial class ConcretionOpeningUI : CanvasLayer
         if (_currentHits >= _requiredHits)
         {
             _isOpening = true;
-            _hitButton.Disabled = true;
+            _hintLabel.Visible = false;
             GetTree().CreateTimer(0.5).Timeout += () => OpenConcretion();
         }
     }
@@ -279,6 +294,29 @@ public partial class ConcretionOpeningUI : CanvasLayer
             return;
         }
 
+        // Откуда конкреция: в конкрециях Канады, Гоби и Ундории попадаются осколки окаменелостей
+        string origin = FossilExhibitSystem.TakeConcretionOrigin(_concretionId);
+
+        FossilExhibitDefinition shardOf;
+        string scripted = TutorialSystem.Instance.GetScriptedConcretionContent();
+        if (scripted != null)
+            shardOf = GameData.GetFossilExhibitByShard(scripted);
+        else
+            shardOf = FossilExhibitSystem.RollShardFor(_definition, origin);
+
+        if (shardOf != null)
+        {
+            InventorySystem.Instance.RemoveItem(_concretionId, 1);
+            // Осколки идут по порядку, начиная с нижнего левого на картинке-«куче»
+            int shardIndex = FossilExhibitSystem.AddFoundShard(shardOf);
+            QuestSystem.Instance.OnConcretionOpened();
+            InventoryUI.Instance?.RequestRefresh();
+            AnimateReveal(shardOf.ShardId,
+                iconPath: shardOf.ShardPath(shardIndex),
+                displayName: string.Format(LocalizationManager.Tr("ui.shards.shard_of"), shardOf.LocalizedName));
+            return;
+        }
+
         string innerItemId = RollInnerItem();
         
         if (string.IsNullOrEmpty(innerItemId))
@@ -299,7 +337,7 @@ public partial class ConcretionOpeningUI : CanvasLayer
         AnimateReveal(innerItemId);
     }
 
-        private void AnimateReveal(string innerItemId)
+        private void AnimateReveal(string innerItemId, string iconPath = null, string displayName = null)
     {
         var innerResource = GameData.GetResource(innerItemId);
         
@@ -309,15 +347,17 @@ public partial class ConcretionOpeningUI : CanvasLayer
         
         // === Используем локализацию для текста находки ===
         string foundFormat = LocalizationManager.Tr("ui.concretion.found_item");
-        string resultText = string.Format(foundFormat, innerResource?.DisplayName ?? innerItemId);
+        string resultText = string.Format(foundFormat, displayName ?? innerResource?.DisplayName ?? innerItemId);
         _progressLabel.Text = resultText;
         _progressLabel.AddThemeColorOverride("font_color", Colors.LimeGreen);
         
         // Скрываем ненужные элементы
-        _hitButton.Visible = false;
+        _hintLabel.Visible = false;
         _progressBar.Visible = false;
 
-        string innerIconPath = GetRandomVariantIconPath(innerItemId);
+        string innerIconPath = iconPath != null && ResourceLoader.Exists(iconPath)
+            ? iconPath
+            : GetRandomVariantIconPath(innerItemId);
         var newTexture = GD.Load<Texture2D>(innerIconPath);
 
         // Сбрасываем трансформации перед анимацией
@@ -392,14 +432,13 @@ public partial class ConcretionOpeningUI : CanvasLayer
 
         // Сбрасываем состояние
         _isOpening = false;
-        _hitButton.Disabled = false;
         _currentHits = 0;
         _progressBar.Value = 0;
          UpdateProgressLabel();
         _progressLabel.AddThemeColorOverride("font_color", Colors.White);
         
         // Показываем элементы снова
-        _hitButton.Visible = true;
+        _hintLabel.Visible = true;
         _progressBar.Visible = true;
         _nextButton.Visible = false;
         

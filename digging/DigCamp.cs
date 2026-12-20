@@ -8,7 +8,7 @@ using System.Collections.Generic;
 ///   стойка с лопатами                                   стойка с кирками
 ///        стол с картой  \   нижний угол поля   /  костёр
 ///        (копатели)      \_______забор_______/  (извлекатели)
-///                             палатка, собака
+///                         собака у угла, палатка
 ///
 /// Стол и костёр стоят по сторонам от нижнего угла, в одной клетке от забора;
 /// палатка — под углом (она высокая и иначе закрыла бы плитки).
@@ -48,7 +48,8 @@ public partial class DigCamp : Node2D
     private static readonly Vector2 ShovelsGround = new Vector2(-352, 34);
     private static readonly Vector2 PicksGround = new Vector2(352, 34);
     private static readonly Vector2 TentGround = new Vector2(0, 370);
-    private static readonly Vector2 DogGround = new Vector2(120, 385);
+    // Собака — у самого угла поля, рядом с костром (клетка W+1, H-1 — сразу за забором)
+    private static readonly Vector2 DogGround = new Vector2(128, 60);
 
     // Низ содержимого на холсте и его центр по X — чтобы ставить картинку "на землю"
     // (в пикселях исходного холста: стол/костёр/собака/стойки 128, палатка 256)
@@ -109,6 +110,12 @@ public partial class DigCamp : Node2D
             R(PicksGround, RackFoot, 128, RackScale),
             R(DogGround, DogFoot, 128, DogScale),
         };
+    }
+
+    /// <summary>Точка, где стоит костёр (координаты DigSite): вокруг неё фон без зарослей.</summary>
+    public static Vector2 GetFireGround(int gridWidth, int gridHeight)
+    {
+        return BottomTileCenter(gridWidth, gridHeight) + FireGround;
     }
 
     /// <summary>Общий прямоугольник лагеря (для границ камеры и праздника).</summary>

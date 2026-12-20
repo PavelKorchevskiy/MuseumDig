@@ -8,7 +8,6 @@ public partial class GlobalRoomViewUI : Node2D
     private float GridOffsetY => MuseumConstants.GridOffsetY;
 
        // Путь к спрайту арки (128x128)
-    private const string EntranceArchPath = "res://assets/museum/doors/main.png";
     private const string MainHallRoomId = "main_hall";
     
         // === Низкая стена для передних граней (юг и восток) ===
@@ -22,7 +21,6 @@ public partial class GlobalRoomViewUI : Node2D
     private const bool FlipSouthLowWall = false;  // грань y = oy + Height
     private const bool FlipEastLowWall = true;    // грань x = ox + Width
 
-    private static readonly Vector2 EntranceOffset = new Vector2(0f, -32f);
 
     private bool _isInitialized = false;
 
@@ -275,11 +273,7 @@ public partial class GlobalRoomViewUI : Node2D
         int ox = room.GlobalOffset.X;
         int oy = room.GlobalOffset.Y;
 
-        // === НОВОЕ: Для main_hall рисуем арку один раз ===
-        if (room.Id == MainHallRoomId)
-        {
-            DrawMainEntrance(room, container);
-        }
+        // Арку главного входа рисует MuseumBackground (вместе с площадью и фонтаном)
 
         // Обычная отрисовка полов для всех дверей
         for (int x = ox - 1; x <= ox + room.Width; x++)
@@ -320,78 +314,6 @@ public partial class GlobalRoomViewUI : Node2D
             container.AddChild(tileRect);
         }
     }
-        /// <summary>
-    /// Отрисовывает арку главного входа (один спрайт 128x128).
-    /// </summary>
-    private void DrawMainEntrance(Room room, Node2D container)
-    {
-        if (!ResourceLoader.Exists(EntranceArchPath))
-        {
-            GD.PrintErr($"[GlobalRoomView] Арка не найдена: {EntranceArchPath}");
-            return;
-        }
-
-        int ox = room.GlobalOffset.X;
-        int oy = room.GlobalOffset.Y;
-
-        // Находим все двери main_hall
-        var doorTiles = new List<Vector2I>();
-        
-        for (int x = ox - 1; x <= ox + room.Width; x++)
-        {
-            if (IsDoorAt(x, oy - 1)) doorTiles.Add(new Vector2I(x, oy - 1));
-            if (IsDoorAt(x, oy + room.Height)) doorTiles.Add(new Vector2I(x, oy + room.Height));
-        }
-        for (int y = oy - 1; y <= oy + room.Height; y++)
-        {
-            if (IsDoorAt(ox - 1, y)) doorTiles.Add(new Vector2I(ox - 1, y));
-            if (IsDoorAt(ox + room.Width, y)) doorTiles.Add(new Vector2I(ox + room.Width, y));
-        }
-
-        if (doorTiles.Count == 0)
-        {
-            GD.PrintErr("[GlobalRoomView] У main_hall нет дверей!");
-            return;
-        }
-
-        // Находим центр всех дверей (средняя точка)
-        float sumX = 0, sumY = 0;
-        foreach (var tile in doorTiles)
-        {
-            sumX += tile.X;
-            sumY += tile.Y;
-        }
-        float centerX = sumX / doorTiles.Count;
-        float centerY = sumY / doorTiles.Count;
-
-        // Конвертируем в изометрические координаты
-        var isoPos = IsoUtils.GridToIso((int)centerX, (int)centerY);
-
-        // Загружаем текстуру арки
-        var archTexture = GD.Load<Texture2D>(EntranceArchPath);
-        
-        // Создаём спрайт арки
-        float archSize = 256f;
-        var archRect = new TextureRect();
-        archRect.Texture = archTexture;
-        archRect.Size = new Vector2(archSize, archSize); // Фиксированный размер
-        archRect.StretchMode = TextureRect.StretchModeEnum.KeepAspect;
-        archRect.MouseFilter = Control.MouseFilterEnum.Ignore;
-        
-        // Позиционируем: центр арки в центре входа + смещение
-        archRect.Position = new Vector2(
-            GridOffsetX + isoPos.X + EntranceOffset.X - 280,
-            GridOffsetY + isoPos.Y + EntranceOffset.Y - 45 
-        );
-        
-        // Z-индекс: поверх пола, но под стенами
-        archRect.ZIndex = IsoUtils.GetZOrder((int)centerX, (int)centerY) + 10;
-        
-        container.AddChild(archRect);
-        
-        GD.Print($"[GlobalRoomView] Арка входа размещена в центре ({centerX:F1},{centerY:F1}) с offset={EntranceOffset}");
-    }
-
     /// <summary>
     /// Проверяет, является ли клетка дверью (проходом).
     /// </summary>
@@ -527,6 +449,12 @@ public partial class GlobalRoomViewUI : Node2D
                     museumNode?.OpenCollectionExhibitUI(room, placed);
                     return;
                 }
+                if (placed.Furniture is FossilExhibit)
+                {
+                    // Во время «Дополнить» окаменелость недоступна для клика
+                    if (!FossilExhibitSystem.IsAnimating(placed)) museumNode?.OpenFossilExhibitUI(room, placed);
+                    return;
+                }
             }
         }
 
@@ -616,6 +544,11 @@ public partial class GlobalRoomViewUI : Node2D
         {
             // Соглашение: папка с именем коллекции содержит full.png
             texturePath = $"res://assets/museum/items/{placed.FurnitureTypeId}/full.png";
+        }
+        else if (placed.Furniture is FossilExhibit fossilExhibit && fossilExhibit.Definition != null)
+        {
+            // Окаменелость из осколков: снизу подставка, сверху — текущая стадия (см. RenderFossilLayers)
+            texturePath = fossilExhibit.Definition.StandPath;
         }
         else
         {
@@ -716,30 +649,9 @@ public partial class GlobalRoomViewUI : Node2D
                     var res = GameData.GetResource(exhibit.ResourceId);
                     if (res != null)
                     {
-                        // === НОВОЕ: Определяем путь к иконке экспоната ===
-                        string exhibitPath = null;
-                        
-                        // Проверяем, есть ли у ресурса варианты
-                        if (res is FossilDefinition fossil && fossil.VariantCount > 1)
-                        {
-                            // Пробуем загрузить первый вариант из папки
-                            string variantPath = $"res://assets/museum/items/common/{exhibit.ResourceId}/1.png";
-                            if (ResourceLoader.Exists(variantPath))
-                            {
-                                exhibitPath = variantPath;
-                            }
-                        }
-                        
-                        // Fallback на обычный путь
-                        if (exhibitPath == null)
-                        {
-                            string commonPath = $"res://assets/museum/items/common/{exhibit.ResourceId}.png";
-                            if (ResourceLoader.Exists(commonPath))
-                            {
-                                exhibitPath = commonPath;
-                            }
-                        }
-                        
+                        // Картинка — выбранная игроком при выставлении (ExhibitSprites)
+                        string exhibitPath = ExhibitSprites.GetPath(exhibit.ResourceId, exhibit.Variant);
+
                         if (exhibitPath != null)
                         {
                             var exhibitTexture = GD.Load<Texture2D>(exhibitPath);
@@ -825,8 +737,83 @@ public partial class GlobalRoomViewUI : Node2D
                 }
             };
         }
+        if (placed.Furniture is FossilExhibit)
+        {
+            RenderFossilLayers(room, placed, sprite, container);
+        }
 GD.Print($"[RenderFurnitureItem] Добавляем {placed.FurnitureTypeId} в комнату {room.Id}, container={container?.Name ?? "NULL"}");
         container.AddChild(sprite);
+    }
+
+    /// <summary>
+    /// Окаменелость из осколков: поверх подставки кладём картинку стадии и передние
+    /// крепления (все на одном холсте), во время «Дополнить» — анимацию пыли.
+    /// Тап открывает панель экспоната, но не во время анимации.
+    /// </summary>
+    private void RenderFossilLayers(Room room, PlacedFurniture placed, TextureRect standSprite, Node2D container)
+    {
+        var exhibit = (FossilExhibit)placed.Furniture;
+        var def = exhibit.Definition;
+        if (def == null) return;
+
+        void AddLayer(string path, int zOffset)
+        {
+            if (!ResourceLoader.Exists(path)) return;
+            var layer = new TextureRect
+            {
+                Texture = GD.Load<Texture2D>(path),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspect,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Position = standSprite.Position,
+                Size = standSprite.Size,
+                ZIndex = standSprite.ZIndex + zOffset,
+                Modulate = standSprite.Modulate
+            };
+            container.AddChild(layer);
+        }
+
+        AddLayer(def.StagePath(FossilExhibitSystem.GetDisplayStage(placed)), 1);
+        AddLayer(def.FrontPath, 2);
+
+        if (FossilExhibitSystem.IsAnimating(placed))
+        {
+            // Облако пыли с инструментами по центру экспоната
+            var dust = new AnimatedSprite2D
+            {
+                SpriteFrames = FossilExhibitSystem.GetDustFrames(),
+                Animation = "dust",
+                Centered = true,
+                Position = standSprite.Position + standSprite.Size / 2f + def.DustOffset,
+                Scale = new Vector2(def.DustScale, def.DustScale),
+                ZIndex = standSprite.ZIndex + 3,
+                TextureFilter = CanvasItem.TextureFilterEnum.Nearest
+            };
+            container.AddChild(dust);
+            dust.Play("dust");
+        }
+
+        var museum = GetTree().CurrentScene as Museum;
+        standSprite.MouseFilter = Control.MouseFilterEnum.Stop;
+        standSprite.GuiInput += (@event) =>
+        {
+            if (@event is InputEventMouseButton mouseEvent &&
+                !mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left && CameraController.TapAllowed)
+            {
+                if (FossilExhibitSystem.IsAnimating(placed)) return;
+                if (room.Id != MuseumLayout.Instance.ActiveRoomId)
+                {
+                    MuseumLayout.Instance.ActiveRoomId = room.Id;
+                    UpdateRoomVisibility();
+                    var camera = museum?.GetNodeOrNull<CameraController>("Camera2D");
+                    if (camera != null)
+                    {
+                        camera.MoveToRoomCenter(MuseumLayout.Instance.GetRoomGlobalCenter(room.Id));
+                    }
+                }
+                museum?.OpenFossilExhibitUI(room, placed);
+            }
+        };
     }
 
      /// <summary>

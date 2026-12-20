@@ -29,7 +29,7 @@ ui.progress.tab_skills,Skill Tree,Дерево навыков
 ui.progress.tab_skeletons,Unlocked Skeletons,Открытые скелеты
 ui.progress.tab_findings,Unlocked Findings,Открытые находки
 ui.progress.available_points,Available Points: {0},Свободные очки: {0}
-ui.progress.reset_skills,Reset (1000 coins),Сбросить (1000 монет)
+ui.progress.reset_skills,Reset ({0} coins),Сбросить ({0} монет)
 ui.progress.skeletons_title,Unlocked Skeletons,Открытые скелеты
 ui.progress.no_skeletons,No skeletons discovered yet,Пока не открыто ни одного скелета
 ui.progress.findings_title,Unlocked Findings,Открытые находки
@@ -72,7 +72,7 @@ skill.digging.extractors_speed.name,Extractor Speed,Скорость извле�
 skill.digging.extractors_speed.desc,Extractors work faster.,Извлекатели работают быстрее.
 skill.digging.excavator.name,Excavator,Экскаватор
 skill.digging.excavator.desc,Unlocks the excavator for digging.,Открывает экскаватор для раскопок.
-ui.concretion.hit_button,🔨 Hit with hammer!,🔨 Ударить молотком!
+ui.concretion.hit_button,🔨 Tap the concretion to strike it,🔨 Нажимайте на конкрецию — бьём молотком
 ui.concretion.next_button,Next concretion →,Следующая конкреция →
 ui.concretion.next_button_with_count,Next concretion → (remaining: {0}),Следующая конкреция → (осталось: {0})
 ui.concretion.hits_format,Hits: {0} / {1},Ударов: {0} / {1}
@@ -203,7 +203,7 @@ tutorial.main.11,It's a concretion — a rock with something hidden inside. Let'
 tutorial.main.12,Open the inventory.,Откройте инвентарь.
 tutorial.main.13,Concretions are on this tab.,Конкреции лежат на этой вкладке.
 tutorial.main.14,Open it.,Раскройте её.
-tutorial.main.15,Hit it with the hammer until it cracks.,"Бейте молотком, пока она не расколется."
+tutorial.main.15,Tap the concretion until it cracks.,"Нажимайте на конкрецию, пока она не расколется."
 tutorial.main.16,An ammonite! This mollusk is millions of years old. You can put it in a display case.,Аммонит! Этому моллюску миллионы лет. Его можно выставить на витрине.
 tutorial.main.17,Display cases are sold in the shop.,Витрины продаются в магазине.
 tutorial.main.18,Buy a small display case. I left you some money for it.,Купите малую витрину. Деньги на неё я вам оставил.
@@ -220,7 +220,7 @@ tutorial.main.28,Two diggers — you can dig two tiles at once. Put both to work
 tutorial.main.29,A bone! A shovel won't get it out — you need an extractor.,Кость! Лопатой её не достать — нужен извлекатель.
 tutorial.main.30,Tap the tile with the bone.,Нажмите на плитку с костью.
 tutorial.main.31,"When he's done, the bone stays on the tile. Pick it up.","Когда он закончит, кость останется лежать. Заберите её."
-tutorial.main.32,Nothing here. It happens — keep digging.,А здесь пусто. Так бывает — копаем дальше.
+tutorial.main.32,Another concretion! We'll come back to it a little later.,Ещё одна конкреция! К ней мы вернёмся немного позже.
 tutorial.main.33,Two more parts to find. You know what to do.,"Осталось найти ещё две части. Вы уже знаете, что делать."
 tutorial.main.34,You have all three parts of the Triceratops! Let's head back.,Все три части трицератопса у вас! Возвращаемся.
 tutorial.main.35,Open the inventory and go to the assembly tab.,Откройте инвентарь и перейдите на вкладку сборки.
@@ -251,3 +251,71 @@ ui.dig_complete.nothing,Nothing was found this time,В этот раз ниче�
 ui.dig_complete.to_museum,To the museum,В музей
 ui.badge.new,NEW,NEW
 ui.inventory.to_shop,To the shop,В магазин
+ui.shop.to_storage,To the storage,На склад
+ui.inventory.shards,Fossil shards,Осколки окаменелостей
+ui.inventory.hint_shards,Shards from concretions. A fossil can be displayed before it is complete and filled in later.,"Осколки из конкреций. Окаменелость можно выставить, не собрав целиком, и дополнять уже в зале."
+ui.shards.empty,"No fossil shards yet. They hide in concretions from Canada, the Gobi and Undoria.","Осколков пока нет. Они попадаются в конкрециях из Канады, Гоби и Ундории."
+ui.shards.location,Location: {0},Локация: {0}
+ui.shards.amount,x{0} · {1} per stage,x{0} · на стадию нужно {1}
+ui.shards.shard_of,Shard: {0},Осколок: {0}
+ui.fossil.upgrade,Add shards,Дополнить
+ui.fossil.upgrade_cost,Add shards ({0}),Дополнить (осколков: {0})
+ui.fossil.disassemble,Disassemble,Разобрать
+ui.fossil.disassemble_confirm,Disassemble the exhibit? Its shards ({0}) will return to storage.,Разобрать экспонат? Осколки ({0}) вернутся на склад.
+ui.fossil.stage,Assembled {0}% · shards {1}/{2},Собрано {0}% · осколков {1}/{2}
+ui.fossil.in_storage,In storage: {0}. The next stage needs {1}.,На складе: {0}. Для следующей стадии нужно {1}.
+ui.fossil.complete,The exhibit is complete!,Экспонат собран полностью!
+fossil.trex_coprolite.name,T. rex Coprolite,Копролит тираннозавра
+fossil.trex_coprolite.desc,"Fossilized Tyrannosaurus dung with bits of crushed bone inside. One of the largest was found in Saskatchewan, Canada, in 1995.",Окаменевший помёт тираннозавра с осколками раздробленных костей внутри. Один из самых крупных нашли в Саскачеване (Канада) в 1995 году.
+fossil.fighting_dinosaurs.name,Fighting Dinosaurs,Сражающиеся динозавры
+fossil.fighting_dinosaurs.desc,"A Velociraptor and a Protoceratops locked in combat, probably buried by a collapsing sand dune in the Gobi about 75 million years ago. Found in 1971.","Велоцираптор и протоцератопс, погибшие прямо в схватке: их, по-видимому, засыпало обрушившейся песчаной дюной в Гоби около 75 млн лет назад. Найдены в 1971 году."
+fossil.polycotylus.name,Polycotylus with Embryo,Поликотил с детёнышем
+fossil.polycotylus.desc,A short-necked plesiosaur preserved with an unborn baby inside — proof that plesiosaurs gave birth to live young.,"Короткошеий плезиозавр с нерождённым детёнышем внутри — доказательство того, что плезиозавры были живородящими."
+tutorial.copro.1,Remember the second concretion? Let's see what's inside.,"Помните вторую конкрецию? Давайте посмотрим, что внутри."
+tutorial.copro.2,"Congratulations: you found a Tyrannosaurus on your very first day! Well… not exactly. This is a coprolite — fossilized dung. By the way, the largest T. rex coprolite was found right here in Canada.","Поздравляю: в первый же день вы нашли тираннозавра! Ну… не совсем его. Это копролит — окаменевший помёт. Кстати, самый крупный копролит тираннозавра нашли как раз в Канаде."
+tutorial.copro.3,This is just one piece. Shards are kept on the Fossil shards tab — open it.,Это лишь кусочек. Осколки хранятся на вкладке «Осколки окаменелостей» — откройте её.
+tutorial.copro.4,"With 2 shards the coprolite can already go on display, and you can add the rest later. There are 8 in total.","Уже из 2 осколков копролит можно выставить в зале, а остальные добавлять потом. Всего их 8."
+ui.loading.title,Loading,Загрузка
+ui.loading.tip.1,The word “dinosaur” was coined by British scientist Richard Owen in 1842. It means “terrible lizard”.,Слово «динозавр» придумал британский учёный Ричард Оуэн в 1842 году. Оно означает «ужасный ящер».
+ui.loading.tip.2,"Ammonites were relatives of octopuses and squids, not snails.","Аммониты — родственники осьминогов и кальмаров, а вовсе не улиток."
+ui.loading.tip.3,Tyrannosaurus lived closer in time to us than to Stegosaurus.,"Тираннозавр жил ближе по времени к нам, чем к стегозавру."
+ui.loading.tip.4,"Velociraptor was about the size of a turkey and, judging by the fossils, had feathers.","Велоцираптор был размером с индюка и, судя по находкам, был покрыт перьями."
+ui.loading.tip.5,"The first dinosaur ever scientifically described was Megalosaurus, in 1824.",Первым научно описанным динозавром стал мегалозавр — в 1824 году.
+ui.loading.tip.6,Plesiosaurs gave birth to live young: a Polycotylus fossil with a baby inside proved it.,Плезиозавры были живородящими: это доказала находка поликотила с детёнышем внутри.
+ui.loading.tip.7,Coprolites — fossilized dung — tell scientists what ancient animals ate.,"Копролиты — окаменевший помёт — рассказывают учёным, чем питались древние животные."
+ui.loading.tip.8,A concretion is a stone “cocoon”: minerals slowly cement sediment around a shell or a bone.,Конкреция — каменный «кокон»: минералы постепенно скрепляют осадок вокруг раковины или кости.
+ui.loading.tip.9,Tip: an incomplete fossil can go on display right away — add the missing shards later.,"Совет: неполную окаменелость можно выставить сразу, а недостающие осколки добавить позже."
+ui.loading.tip.10,"Tip: fossil shards hide in concretions from Canada, the Gobi and Undoria.","Совет: осколки окаменелостей попадаются в конкрециях из Канады, Гоби и Ундории."
+ui.loading.tip.11,In the “Fighting Dinosaurs” the Protoceratops is biting the Velociraptor’s arm.,В «Сражающихся динозаврах» протоцератопс вцепился клювом в руку велоцираптора.
+ui.loading.tip.12,The first fossil eggs recognized as dinosaur eggs were found in the Gobi Desert in 1923.,"Первые яйца, в которых признали яйца динозавров, нашли в пустыне Гоби в 1923 году."
+ui.settings.about,About,Об игре
+ui.about.version,Version {0},Версия {0}
+ui.about.copyright,© 2026 Your Name. All rights reserved.,© 2026 Ваше имя. Все права защищены.
+ui.about.credits_title,Credits,Благодарности
+ui.about.credits,"Game design & code: Your Name
+Pixel art: Your Name (with PixelLab)
+Music: …
+Sound effects: …
+Fonts: …","Идея и код: Ваше имя
+Пиксель-арт: Ваше имя (с помощью PixelLab)
+Музыка: …
+Звуки: …
+Шрифты: …"
+ui.about.made_with,Made with Godot Engine {0},Сделано на Godot Engine {0}
+ui.about.licenses,Licenses,Лицензии
+ui.about.back,Back,Назад
+ui.about.third_party,Third-party components,Сторонние компоненты
+ui.about.license_texts,License texts,Тексты лицензий
+ui.common.ok,Got it,Понятно
+ui.save.notice_title,Saved game,Сохранение
+ui.save.recovered,"The main save file was damaged, so the game was restored from a backup made on {0}. A few minutes of progress may be missing.","Основной файл сохранения был повреждён, игра восстановлена из резервной копии от {0}. Прогресс последних минут мог потеряться."
+ui.save.lost,"The saved game could not be read, so a new game has started. The damaged file was kept — you can send it to the developer.","Не удалось прочитать сохранение, поэтому начата новая игра. Повреждённый файл сохранён — его можно прислать разработчику."
+ui.save.newer_version,This save was made by a newer version of the game. Please update the game — your progress has not been touched.,Сохранение сделано более новой версией игры. Обновите игру — ваш прогресс не тронут.
+ui.case.tap_to_change,Tap the picture to change it,"Нажмите на картинку, чтобы сменить"
+ui.case.choose_picture,Choose a picture: {0},Выберите картинку: {0}
+ui.case.change_picture,Change the picture: {0},Сменить картинку: {0}
+ui.case.back,Back,Назад
+tutorial.main.32b,Pick it up — tap the concretion.,Заберите её — нажмите на конкрецию.
+tutorial.main.40c,Visitors can also give you tickets: upgrade the Ticket Chance skill in the skill tree.,Ещё билеты могут дарить посетители — для этого прокачайте навык «Шанс билета» в дереве талантов.
+ui.progress.reset_confirm,Reset all skills for {0} coins? All skill points will be returned.,Сбросить все навыки за {0} монет? Все очки навыков вернутся.
+ui.progress.reset_confirm_button,Reset,Сбросить

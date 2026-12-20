@@ -265,6 +265,22 @@ public partial class TutorialOverlay : CanvasLayer
 
         _pulseTime += (float)delta;
         Layout(step);
+        PulseNextButton();
+    }
+
+    /// <summary>Кнопка «дальше» мерцает, чтобы было видно, куда нажать.</summary>
+    private void PulseNextButton()
+    {
+        if (_nextButton == null) return;
+        if (!_nextButton.IsVisibleInTree())
+        {
+            _nextButton.Modulate = Colors.White;
+            return;
+        }
+        // ~1 раз в секунду: от приглушённой до яркой
+        float t = (Mathf.Sin(_pulseTime * Mathf.Tau * 0.9f) + 1f) / 2f;
+        float light = 1f + 0.35f * t;
+        _nextButton.Modulate = new Color(light, light, light, 0.6f + 0.4f * t);
     }
 
     private void ShowStep(TutorialSystem tutorial, TutorialStep step)

@@ -287,17 +287,20 @@ public partial class DigSiteUI : CanvasLayer
         const float endSize = 44f;
         startSize = Mathf.Clamp(startSize, 48f, 110f);
 
-        // Мягкий золотой ореол за находкой
-        var halo = new ColorRect
+        // Мягкий золотой ореол за находкой: круглое пятно с размытым краем
+        var halo = new TextureRect
         {
-            Color = new Color(1f, 0.85f, 0.3f, 0f),
+            Texture = GetHaloTexture(),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            Size = new Vector2(startSize, startSize) * 1.6f,
+            Size = new Vector2(startSize, startSize) * 2.2f,
+            Modulate = new Color(1f, 1f, 1f, 0f),
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
             ZIndex = 99
         };
         halo.PivotOffset = halo.Size / 2f;
         halo.Position = from - halo.Size / 2f;
-        halo.Rotation = Mathf.Pi / 4f;
         AddChild(halo);
 
         var icon = new TextureRect
@@ -326,13 +329,14 @@ public partial class DigSiteUI : CanvasLayer
              .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
         tween.Parallel().TweenProperty(halo, "position", liftPosition + icon.Size / 2f - halo.Size / 2f, 0.55f)
              .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
-        tween.Parallel().TweenProperty(halo, "color:a", 0.45f, 0.55f);
+        tween.Parallel().TweenProperty(halo, "modulate:a", 0.9f, 0.55f);
         tween.Parallel().TweenProperty(halo, "scale", new Vector2(1.5f, 1.5f), 0.55f);
 
-        // 2. Зависает и покачивается
+        // 2. Зависает и покачивается, ореол «дышит»
         tween.TweenProperty(icon, "rotation", 0.12f, 0.2f).SetTrans(Tween.TransitionType.Sine);
-        tween.Parallel().TweenProperty(halo, "rotation", Mathf.Pi / 4f + 0.6f, 0.6f);
+        tween.Parallel().TweenProperty(halo, "scale", new Vector2(1.7f, 1.7f), 0.3f).SetTrans(Tween.TransitionType.Sine);
         tween.TweenProperty(icon, "rotation", -0.12f, 0.2f).SetTrans(Tween.TransitionType.Sine);
+        tween.Parallel().TweenProperty(halo, "scale", new Vector2(1.5f, 1.5f), 0.3f).SetTrans(Tween.TransitionType.Sine);
         tween.TweenProperty(icon, "rotation", 0f, 0.2f).SetTrans(Tween.TransitionType.Sine);
 
         // 3. Медленный полёт в плашку
@@ -340,7 +344,7 @@ public partial class DigSiteUI : CanvasLayer
              .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
         tween.Parallel().TweenProperty(icon, "scale", new Vector2(endScale, endScale), 1.0f)
              .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
-        tween.Parallel().TweenProperty(halo, "color:a", 0f, 0.4f);
+        tween.Parallel().TweenProperty(halo, "modulate:a", 0f, 0.4f);
 
         tween.TweenCallback(Callable.From(() =>
         {
@@ -348,6 +352,35 @@ public partial class DigSiteUI : CanvasLayer
             halo.QueueFree();
             onArrive?.Invoke();
         }));
+    }
+
+    private static Texture2D _haloTexture;
+
+    /// <summary>Круглое золотое свечение, плавно гаснущее к краю (один раз на игру).</summary>
+    private static Texture2D GetHaloTexture()
+    {
+        if (_haloTexture != null) return _haloTexture;
+        var gradient = new Gradient
+        {
+            Offsets = new float[] { 0f, 0.3f, 0.65f, 1f },
+            Colors = new Color[]
+            {
+                new Color(1.0f, 0.95f, 0.70f, 0.85f),
+                new Color(1.0f, 0.82f, 0.30f, 0.55f),
+                new Color(1.0f, 0.72f, 0.15f, 0.18f),
+                new Color(1.0f, 0.70f, 0.10f, 0.0f),
+            }
+        };
+        _haloTexture = new GradientTexture2D
+        {
+            Gradient = gradient,
+            Width = 128,
+            Height = 128,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1.0f, 0.5f),
+        };
+        return _haloTexture;
     }
 
     private void OnReturnPressed()

@@ -8,11 +8,12 @@ public partial class InventoryUI : CanvasLayer
     public static InventoryUI _instance;
 
     // === НОВАЯ СТРУКТУРА ВКЛАДОК ===
-    private enum Tab { Tickets, Bones, Findings, Concretions, Assembling, Skeletons }
+    private enum Tab { Tickets, Bones, Findings, Concretions, Assembling, Skeletons, Shards }
     private enum TabGroup { Main, BonesGroup }
     
     private Tab _currentTab = Tab.Tickets;
     private bool _isBonesGroupVisible = false;  // Видимость второго ряда
+    private bool _isConcretionsGroupVisible = false;  // Второй ряд конкреций (раскалывание / осколки)
 
     // === Размеры ===
     private float SmallButtonSize = 120f;  // Значение по умолчанию
@@ -43,6 +44,15 @@ public partial class InventoryUI : CanvasLayer
     private Button _btnAssembling;
     private Button _btnSkeletons;
     private Button _btnBonesParts;  // Части костей (логика как старая вкладка Bones)
+
+    // === Второй ряд конкреций ===
+    private HBoxContainer _concretionsGroupRow;
+    private Button _btnConcretionsOpen;   // раскалывание конкреций (вкладка по умолчанию)
+    private Button _btnShards;            // осколки окаменелостей
+
+    // Высота строк конкреций и осколков — как у строк сборки скелетов
+    private const float TallRowHeight = 112f;
+    private const float TallRowIcon = 96f;
 
     private Dictionary<string, Control> _rowCache = new();
     private Dictionary<string, string> _iconPathCache = new();
@@ -174,6 +184,18 @@ public partial class InventoryUI : CanvasLayer
         _bonesGroupRow.AddChild(_btnSkeletons);
         _bonesGroupRow.AddChild(_btnBonesParts);
 
+        // === Второй ряд конкреций (Раскалывание, Осколки окаменелостей) — на том же месте ===
+        _concretionsGroupRow = new HBoxContainer();
+        _concretionsGroupRow.Alignment = BoxContainer.AlignmentMode.Center;
+        _concretionsGroupRow.AddThemeConstantOverride("separation", (int)ButtonSpacing);
+        _concretionsGroupRow.Visible = false;
+        contentContainer.AddChild(_concretionsGroupRow);
+
+        _btnConcretionsOpen = CreateTabButton("ui.inventory.concretions", Tab.Concretions);
+        _btnShards = CreateTabButton("ui.inventory.shards", Tab.Shards);
+        _concretionsGroupRow.AddChild(_btnConcretionsOpen);
+        _concretionsGroupRow.AddChild(_btnShards);
+
         // === Первый ряд (всегда виден) ===
         var mainRow = new HBoxContainer();
         mainRow.Alignment = BoxContainer.AlignmentMode.Center;
@@ -183,7 +205,7 @@ public partial class InventoryUI : CanvasLayer
         _btnTickets = CreateTabButton("ui.inventory.tickets", Tab.Tickets);
         _btnBones = CreateTabButton("ui.inventory.bones", Tab.Bones, isParent: true);
         _btnFindings = CreateTabButton("ui.inventory.findings", Tab.Findings);
-        _btnConcretions = CreateTabButton("ui.inventory.concretions", Tab.Concretions);
+        _btnConcretions = CreateTabButton("ui.inventory.concretions", Tab.Concretions, isParent: true);
 
         // Вкладки — цели для подсветки в обучении
         TutorialTargets.Register("inventory.tab.tickets", _btnTickets);
@@ -192,6 +214,7 @@ public partial class InventoryUI : CanvasLayer
         TutorialTargets.Register("inventory.tab.concretions", _btnConcretions);
         TutorialTargets.Register("inventory.tab.assembling", _btnAssembling);
         TutorialTargets.Register("inventory.tab.skeletons", _btnSkeletons);
+        TutorialTargets.Register("inventory.tab.shards", _btnShards);
         
         mainRow.AddChild(_btnTickets);
         mainRow.AddChild(_btnBones);
@@ -290,8 +313,8 @@ public partial class InventoryUI : CanvasLayer
         icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         icon.MouseFilter = Control.MouseFilterEnum.Ignore;
         
-        // Загружаем иконку
-        string iconPath = GetTabIconPath(tab);
+        // Загружаем иконку (у подвкладки раскалывания — своя, чтобы её можно было заменить отдельно)
+        string iconPath = GetTabIconPath(tab, isParent);
         
         // === ОТЛАДКА ===
         GD.Print($"[InventoryUI] Пытаюсь загрузить иконку: {iconPath}");
@@ -316,8 +339,13 @@ public partial class InventoryUI : CanvasLayer
         return button;
     }
 
-    private string GetTabIconPath(Tab tab)
+    private string GetTabIconPath(Tab tab, bool isParent = false)
     {
+        if (tab == Tab.Concretions && !isParent && ResourceLoader.Exists("res://assets/ui/icons/tab_concretions_open.png"))
+            return "res://assets/ui/icons/tab_concretions_open.png";
+        if (tab == Tab.Shards && !ResourceLoader.Exists("res://assets/ui/icons/tab_shards.png"))
+            return "res://assets/ui/icons/tab_concretions.png";
+
         return tab switch
         {
             Tab.Tickets => "res://assets/ui/icons/tab_tickets.png",
@@ -326,17 +354,33 @@ public partial class InventoryUI : CanvasLayer
             Tab.Concretions => "res://assets/ui/icons/tab_concretions.png",
             Tab.Assembling => "res://assets/ui/icons/tab_assembling.png",
             Tab.Skeletons => "res://assets/ui/icons/tab_skeletons.png",
+            Tab.Shards => "res://assets/ui/icons/tab_shards.png",
             _ => "res://assets/ui/icons/tab_findings.png"
         };
     }
 
-        private void OnTabButtonPressed(Tab tab, bool isParent)
+    private static bool IsBonesGroupTab(Tab tab) => tab == Tab.Assembling || tab == Tab.Skeletons || tab == Tab.Bones;
+    private static bool IsConcretionsGroupTab(Tab tab) => tab == Tab.Concretions || tab == Tab.Shards;
+
+    private void SetBonesGroupVisible(bool visible)
+    {
+        _isBonesGroupVisible = visible;
+        _bonesGroupRow.Visible = visible;
+    }
+
+    private void SetConcretionsGroupVisible(bool visible)
+    {
+        _isConcretionsGroupVisible = visible;
+        _concretionsGroupRow.Visible = visible;
+    }
+
+    private void OnTabButtonPressed(Tab tab, bool isParent)
     {
         if (isParent && tab == Tab.Bones)
         {
             // Кнопка "Кости" — раскрываем/сворачиваем второй ряд
-            _isBonesGroupVisible = !_isBonesGroupVisible;
-            _bonesGroupRow.Visible = _isBonesGroupVisible;
+            SetBonesGroupVisible(!_isBonesGroupVisible);
+            SetConcretionsGroupVisible(false);
 
             if (_isBonesGroupVisible)
             {
@@ -347,14 +391,36 @@ public partial class InventoryUI : CanvasLayer
             return;
         }
 
-        // Обычная вкладка — сворачиваем второй ряд, если активна не группа "Кости"
-        if (tab != Tab.Assembling && tab != Tab.Skeletons && tab != Tab.Bones)
+        if (isParent && tab == Tab.Concretions)
         {
-            _isBonesGroupVisible = false;
-            _bonesGroupRow.Visible = false;
+            // Кнопка "Конкреции" — так же, как "Кости": второй ряд с раскалыванием и осколками
+            SetConcretionsGroupVisible(!_isConcretionsGroupVisible || !IsConcretionsGroupTab(_currentTab));
+            SetBonesGroupVisible(false);
+
+            // По умолчанию — текущая вкладка с раскалыванием
+            if (_isConcretionsGroupVisible || !IsConcretionsGroupTab(_currentTab))
+            {
+                SwitchTab(Tab.Concretions);
+            }
+            UpdateButtonsState();
+            return;
         }
 
+        // Обычная вкладка — сворачиваем вторые ряды чужих групп
+        if (!IsBonesGroupTab(tab)) SetBonesGroupVisible(false);
+        if (!IsConcretionsGroupTab(tab)) SetConcretionsGroupVisible(false);
+
         SwitchTab(tab);
+    }
+
+    /// <summary>Открыть склад на группе конкреций с раскрытым вторым рядом (для обучения).</summary>
+    public void ShowConcretionsGroup()
+    {
+        Visible = true;
+        SetBonesGroupVisible(false);
+        SetConcretionsGroupVisible(true);
+        if (!IsConcretionsGroupTab(_currentTab)) SwitchTab(Tab.Concretions);
+        UpdateButtonsState();
     }
 
     private void SwitchTab(Tab newTab)
@@ -378,7 +444,9 @@ public partial class InventoryUI : CanvasLayer
         // Обновляем размеры кнопок
         UpdateButtonSize(_btnTickets, _currentTab == Tab.Tickets);
         UpdateButtonSize(_btnFindings, _currentTab == Tab.Findings);
-        UpdateButtonSize(_btnConcretions, _currentTab == Tab.Concretions);
+        UpdateButtonSize(_btnConcretions, IsConcretionsGroupTab(_currentTab));
+        UpdateButtonSize(_btnConcretionsOpen, _currentTab == Tab.Concretions);
+        UpdateButtonSize(_btnShards, _currentTab == Tab.Shards);
         
         // Кнопка "Кости" активна, если активна любая вкладка группы
         bool isBonesGroupActive = _currentTab == Tab.Assembling || _currentTab == Tab.Skeletons || _currentTab == Tab.Bones;
@@ -416,6 +484,7 @@ public partial class InventoryUI : CanvasLayer
             Tab.Bones => "ui.inventory.hint_bones",
             Tab.Skeletons => "ui.inventory.hint_skeletons",
             Tab.Concretions => "ui.inventory.hint_concretions",
+            Tab.Shards => "ui.inventory.hint_shards",
             _ => ""
         };
 
@@ -468,6 +537,7 @@ public partial class InventoryUI : CanvasLayer
                 case Tab.Bones:       RenderBonesTab(); break;
                 case Tab.Skeletons:   RenderSkeletonsTab(); break;
                 case Tab.Concretions: RenderConcretionsTab(); break;
+                case Tab.Shards:      RenderShardsTab(); break;
             }
         }
         catch (Exception e)
@@ -559,6 +629,7 @@ public partial class InventoryUI : CanvasLayer
             if (GameData.GetCollection(item.ResourceId) != null) return false;
             if (res is FossilDefinition fossil && !string.IsNullOrEmpty(fossil.CollectionId)) return false;
             if (res is ConcretionDefinition) return false;
+            if (res is FossilShardDefinition) return false; // осколки — на вкладке конкреций
             
             return res != null;
         }).ToList();
@@ -721,49 +792,49 @@ public partial class InventoryUI : CanvasLayer
         }
     }
 
-       private Control CreateConcretionRow(FoundItem item)
+    private Control CreateConcretionRow(FoundItem item)
     {
+        // Высокая строка, как у сборки скелетов: крупная иконка и кнопка под палец
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
+        row.CustomMinimumSize = new Vector2(0, TallRowHeight);
+        row.AddThemeConstantOverride("separation", 12);
         row.SetMeta("resource_id", item.ResourceId);
 
-        // === ИСПРАВЛЕНО: Фиксированный размер иконки, не растягивается ===
         var icon = new TextureRect();
         icon.Name = "IconRect";
-        icon.CustomMinimumSize = new Vector2(48, 48);
+        icon.CustomMinimumSize = new Vector2(TallRowIcon, TallRowIcon);
         icon.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
         icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         row.AddChild(icon);
 
-        // === ИСПРАВЛЕНО: NameLabel с ограничением ширины и обрезкой текста ===
+        var info = new VBoxContainer();
+        info.Name = "Info";
+        info.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        info.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        info.AddThemeConstantOverride("separation", 4);
+        row.AddChild(info);
+
         var nameLabel = new Label();
         nameLabel.Name = "NameLabel";
-        nameLabel.AddThemeFontSizeOverride("font_size", 14);
-        nameLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        nameLabel.SizeFlagsStretchRatio = 2f;
-        nameLabel.ClipText = true;  // Обрезать длинный текст
-        nameLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimChar;
-        nameLabel.AddThemeConstantOverride("outline_size", 0);
-        row.AddChild(nameLabel);
+        nameLabel.AddThemeFontSizeOverride("font_size", 18);
+        nameLabel.AddThemeColorOverride("font_color", new Color(1f, 0.9f, 0.5f));
+        nameLabel.ClipText = true;
+        nameLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        info.AddChild(nameLabel);
 
-        // === ИСПРАВЛЕНО: AmountLabel с фиксированной шириной ===
         var amountLabel = new Label();
         amountLabel.Name = "AmountLabel";
-        amountLabel.AddThemeFontSizeOverride("font_size", 12);
-        amountLabel.AddThemeColorOverride("font_color", new Color(0.7f, 0.7f, 0.7f));
-        amountLabel.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-        row.AddChild(amountLabel);
+        amountLabel.AddThemeFontSizeOverride("font_size", 16);
+        amountLabel.AddThemeColorOverride("font_color", new Color(0.75f, 0.75f, 0.8f));
+        info.AddChild(amountLabel);
 
-        // === ИСПРАВЛЕНО: Кнопка с фиксированной шириной, не сжимается ===
-        var openButton = new Button();
+        var openButton = MobileUI.CreateButton("🔨 " + LocalizationManager.Tr("ui.inventory.open"),
+            new Color(0.25f, 0.55f, 0.3f), minHeight: MobileUI.RowButtonHeight, minWidth: 130f, fontSize: 18);
         openButton.Name = "OpenButton";
-        openButton.Text = "🔨 " + LocalizationManager.Tr("ui.inventory.open");
-        openButton.CustomMinimumSize = new Vector2(110, 0);
-        openButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;  // Не растягивается
+        openButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         openButton.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        openButton.AddThemeColorOverride("font_color", new Color(0.2f, 0.8f, 0.2f));
         openButton.Pressed += () => OnOpenConcretionPressed((string)row.GetMeta("resource_id"));
         row.AddChild(openButton);
 
@@ -782,9 +853,6 @@ public partial class InventoryUI : CanvasLayer
             {
                 icon.Texture = GD.Load<Texture2D>(iconPath);
                 icon.Visible = true;
-                
-                // === ИСПРАВЛЕНО: Принудительно ограничиваем размер текстуры ===
-                icon.CustomMinimumSize = new Vector2(48, 48);
             }
             else
             {
@@ -792,14 +860,168 @@ public partial class InventoryUI : CanvasLayer
             }
         }
 
-        var nameLabel = row.GetNodeOrNull<Label>("NameLabel");
+        var nameLabel = row.GetNodeOrNull<Label>("Info/NameLabel");
         if (nameLabel != null) nameLabel.Text = res?.DisplayName ?? item.ResourceId;
 
-        var amountLabel = row.GetNodeOrNull<Label>("AmountLabel");
+        var amountLabel = row.GetNodeOrNull<Label>("Info/AmountLabel");
         if (amountLabel != null) amountLabel.Text = $"x{item.Amount}";
 
         var openButton = row.GetNodeOrNull<Button>("OpenButton");
         if (openButton != null) TutorialTargets.Register($"inventory.concretion_open.{item.ResourceId}", openButton);
+    }
+
+    // ===== ВКЛАДКА: ОСКОЛКИ ОКАМЕНЕЛОСТЕЙ =====
+    private void RenderShardsTab()
+    {
+        // Одна строка на окаменелость, осколки которой лежат на складе
+        var exhibits = GameData.GetAllFossilExhibits()
+            .Where(def => FossilExhibitSystem.GetShardsInStorage(def) > 0)
+            .OrderByDescending(def => FossilExhibitSystem.CanAssembleFromStorage(def))
+            .ToList();
+
+        const string emptyKey = "__empty_shards__";
+        var neededKeys = new HashSet<string>(exhibits.Select(def => def.ShardId));
+        if (exhibits.Count == 0) neededKeys.Add(emptyKey);
+        RemoveCachedRows(neededKeys);
+
+        if (exhibits.Count == 0)
+        {
+            if (!_rowCache.ContainsKey(emptyKey))
+            {
+                var emptyLabel = new Label();
+                emptyLabel.Text = LocalizationManager.Tr("ui.shards.empty");
+                emptyLabel.AddThemeFontSizeOverride("font_size", 16);
+                emptyLabel.AddThemeColorOverride("font_color", new Color(0.6f, 0.6f, 0.6f));
+                emptyLabel.HorizontalAlignment = HorizontalAlignment.Center;
+                emptyLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                _itemsList.AddChild(emptyLabel);
+                _rowCache[emptyKey] = emptyLabel;
+            }
+            return;
+        }
+
+        foreach (var def in exhibits)
+        {
+            if (!_rowCache.ContainsKey(def.ShardId))
+            {
+                var row = CreateShardRow(def);
+                _itemsList.AddChild(row);
+                _rowCache[def.ShardId] = row;
+            }
+            UpdateShardRow(_rowCache[def.ShardId], def);
+        }
+    }
+
+    private Control CreateShardRow(FossilExhibitDefinition def)
+    {
+        var row = new HBoxContainer();
+        row.CustomMinimumSize = new Vector2(0, TallRowHeight);
+        row.AddThemeConstantOverride("separation", 12);
+        row.SetMeta("resource_id", def.ShardId);
+
+        // Иконка — кусок из центра экспозиции (assets/museum/items/fossils/<id>/icon.png)
+        var icon = new TextureRect();
+        icon.Name = "IconRect";
+        icon.CustomMinimumSize = new Vector2(TallRowIcon, TallRowIcon);
+        icon.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+        icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+        icon.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
+        if (ResourceLoader.Exists(def.IconPath)) icon.Texture = GD.Load<Texture2D>(def.IconPath);
+        row.AddChild(icon);
+
+        // Подпись: название, локация, количество
+        var info = new VBoxContainer();
+        info.Name = "Info";
+        info.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        info.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        info.AddThemeConstantOverride("separation", 2);
+        row.AddChild(info);
+
+        var nameLabel = new Label();
+        nameLabel.Name = "NameLabel";
+        nameLabel.AddThemeFontSizeOverride("font_size", 18);
+        nameLabel.AddThemeColorOverride("font_color", new Color(1f, 0.9f, 0.5f));
+        nameLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        info.AddChild(nameLabel);
+
+        var locationLabel = new Label();
+        locationLabel.Name = "LocationLabel";
+        locationLabel.AddThemeFontSizeOverride("font_size", 14);
+        locationLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.65f, 0.75f));
+        locationLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        info.AddChild(locationLabel);
+
+        var amountLabel = new Label();
+        amountLabel.Name = "AmountLabel";
+        amountLabel.AddThemeFontSizeOverride("font_size", 16);
+        amountLabel.AddThemeColorOverride("font_color", new Color(0.85f, 0.85f, 0.9f));
+        info.AddChild(amountLabel);
+
+        // Кнопки друг под другом: Собрать (первая стадия) и Продать
+        var buttons = new VBoxContainer();
+        buttons.Name = "Buttons";
+        buttons.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        buttons.AddThemeConstantOverride("separation", 6);
+        row.AddChild(buttons);
+
+        var assembleBtn = MobileUI.CreateButton(LocalizationManager.Tr("ui.inventory.assemble"), MobileUI.PrimaryColor,
+            minHeight: 48f, minWidth: 120f, fontSize: 17);
+        assembleBtn.Name = "AssembleButton";
+        assembleBtn.Pressed += () => OnAssembleFossilPressed(def.Id);
+        buttons.AddChild(assembleBtn);
+        TutorialTargets.Register($"inventory.assemble_fossil.{def.Id}", assembleBtn);
+
+        var sellBtn = MobileUI.CreateButton(LocalizationManager.Tr("ui.inventory.sell"), MobileUI.WarningColor,
+            minHeight: 40f, minWidth: 120f, fontSize: 15);
+        sellBtn.Name = "SellButton";
+        sellBtn.Pressed += () => OnSellPressed(def.ShardId);
+        buttons.AddChild(sellBtn);
+
+        return row;
+    }
+
+    private void UpdateShardRow(Control row, FossilExhibitDefinition def)
+    {
+        int amount = FossilExhibitSystem.GetShardsInStorage(def);
+        bool canAssemble = FossilExhibitSystem.CanAssembleFromStorage(def);
+
+        var nameLabel = row.GetNodeOrNull<Label>("Info/NameLabel");
+        if (nameLabel != null) nameLabel.Text = def.LocalizedName;
+
+        var locationLabel = row.GetNodeOrNull<Label>("Info/LocationLabel");
+        if (locationLabel != null)
+        {
+            var location = GameData.GetLocation(def.LocationId);
+            locationLabel.Text = string.Format(LocalizationManager.Tr("ui.shards.location"),
+                location?.DisplayName ?? def.LocationId);
+        }
+
+        var amountLabel = row.GetNodeOrNull<Label>("Info/AmountLabel");
+        if (amountLabel != null)
+        {
+            // «x3 · для сборки нужно 2»
+            amountLabel.Text = string.Format(LocalizationManager.Tr("ui.shards.amount"), amount, def.ShardsPerStage);
+            amountLabel.AddThemeColorOverride("font_color", canAssemble ? new Color(0.5f, 1f, 0.5f) : new Color(0.85f, 0.85f, 0.9f));
+        }
+
+        var assembleBtn = row.GetNodeOrNull<Button>("Buttons/AssembleButton");
+        // Ставить экспонат можно только в музее (склад открывается и на раскопках)
+        if (assembleBtn != null) assembleBtn.Disabled = !canAssemble || GetTree().CurrentScene is not Museum;
+    }
+
+    /// <summary>Со склада собирается только первая стадия — дальше «Дополнить» у экспоната в зале.</summary>
+    private void OnAssembleFossilPressed(string exhibitId)
+    {
+        var def = GameData.GetFossilExhibit(exhibitId);
+        if (!FossilExhibitSystem.CanAssembleFromStorage(def))
+        {
+            RequestRefresh();
+            return;
+        }
+        Visible = false;
+        MuseumSystem.Instance?.StartFossilPlacementFromInventory(exhibitId);
     }
 
     private void OnOpenConcretionPressed(string concretionId)
@@ -1127,6 +1349,8 @@ public partial class InventoryUI : CanvasLayer
 
     public void SwitchToTicketsTab()
     {
+        SetBonesGroupVisible(false);
+        SetConcretionsGroupVisible(false);
         SwitchTab(Tab.Tickets);
         Visible = true;
     }

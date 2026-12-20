@@ -380,6 +380,7 @@ public partial class MuseumShopUI : CanvasLayer
             emptyLabel.AddThemeColorOverride("font_color", new Color(0.6f, 0.6f, 0.6f));
             emptyLabel.HorizontalAlignment = HorizontalAlignment.Center;
             _ticketsSection.AddChild(emptyLabel);
+            AddToStorageButton();
             return;
         }
 
@@ -388,6 +389,33 @@ public partial class MuseumShopUI : CanvasLayer
             var row = CreateTicketShopRow(ticket);
             _ticketsSection.AddChild(row);
         }
+
+        AddToStorageButton();
+    }
+
+    /// <summary>
+    /// Кнопка "На склад" под списком билетов: открывает склад на вкладке
+    /// билетов (пара к кнопке "В магазин" на складе).
+    /// </summary>
+    private void AddToStorageButton()
+    {
+        var holder = new MarginContainer();
+        holder.AddThemeConstantOverride("margin_top", 8);
+
+        var button = MobileUI.CreateButton(LocalizationManager.Tr("ui.shop.to_storage"), MobileUI.PrimaryColor);
+        button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        button.Pressed += OnToStoragePressed;
+        holder.AddChild(button);
+
+        _ticketsSection.AddChild(holder);
+    }
+
+    private void OnToStoragePressed()
+    {
+        var inventory = InventoryUI.Instance;
+        if (inventory == null || !GodotObject.IsInstanceValid(inventory)) return;
+        Visible = false;
+        inventory.SwitchToTicketsTab();
     }
 
     private Control CreateTicketShopRow(TicketDefinition ticket)

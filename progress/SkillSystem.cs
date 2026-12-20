@@ -21,7 +21,7 @@ public class SkillSystem // ← Убрали ": Node"
 
     private Dictionary<string, int> _skillLevels = new();
     private int _availablePoints = 0;
-    private const int ResetCost = 1000;
+    public const int ResetCost = 50000;
 
     // Приватный конструктор, чтобы нельзя было создать экземпляр извне
     private SkillSystem() { }

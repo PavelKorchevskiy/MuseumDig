@@ -14,7 +14,7 @@ public partial class MuseumSystem : Node
     private FoundItem _pendingCollectionToReturn = null;
     private int _instanceCounter = 0;
     private double _incomeTimer = 0;
-    private const int BaseVisitorTicketPrice = 50;
+    private const int BaseVisitorTicketPrice = 25; // монеты за посетителя без навыка «Цена билета»
 
 
 
@@ -124,6 +124,33 @@ public partial class MuseumSystem : Node
     }
 
     /// <summary>
+    /// Собирает первую стадию окаменелости из осколков на складе и запускает режим
+    /// размещения. Осколки списываются сразу и возвращаются, если размещение отменят.
+    /// </summary>
+    public void StartFossilPlacementFromInventory(string exhibitId)
+    {
+        var def = GameData.GetFossilExhibit(exhibitId);
+        if (def == null || !FossilExhibitSystem.CanAssembleFromStorage(def)) return;
+
+        var exhibit = new FossilExhibit(def, stage: 1);
+
+        InventorySystem.Instance.RemoveItem(def.ShardId, def.ShardsPerStage);
+        _pendingCollectionToReturn = new FoundItem(def.ShardId, def.ShardsPerStage);
+        _isPlacementMode = true;
+        _furnitureToPlace = exhibit;
+
+        var currentScene = GetTree().CurrentScene;
+        var placementUI = currentScene.GetNodeOrNull<PlacementModeUI>("PlacementModeUI");
+        if (placementUI == null)
+        {
+            placementUI = new PlacementModeUI { Name = "PlacementModeUI" };
+            currentScene.AddChild(placementUI);
+        }
+        placementUI.StartPlacementForCollection(GetCurrentRoom(), exhibit);
+        GD.Print($"[MuseumSystem] Размещение окаменелости '{exhibitId}' запущено");
+    }
+
+    /// <summary>
     /// Обновленный метод отмены: теперь он возвращает коллекцию в инвентарь
     /// </summary>
     public void CancelPlacementMode() // 'new' не нужен, просто замените старый метод
@@ -159,7 +186,7 @@ public partial class MuseumSystem : Node
         // Сбрасываем качество после использования, чтобы не повлияло на следующие покупки
 
         room.PlaceFurniture(placed);
-        if (_pendingCollectionToReturn != null && furniture is CollectionExhibit)
+        if (_pendingCollectionToReturn != null && (furniture is CollectionExhibit || furniture is FossilExhibit))
         {
             _pendingCollectionToReturn = null;
             GD.Print("[MuseumSystem] ✅ Коллекция успешно размещена, возврат в инвентарь отменен.");
@@ -228,6 +255,10 @@ public partial class MuseumSystem : Node
                     else if (GameData.GetCollection(furnData.FurnitureTypeId) != null)
                     {
                         furniture = new CollectionExhibit(GameData.GetCollection(furnData.FurnitureTypeId));
+                    }
+                    else if (GameData.GetFossilExhibit(furnData.FurnitureTypeId) is FossilExhibitDefinition fossilDef)
+                    {
+                        furniture = new FossilExhibit(fossilDef, furnData.FurnitureSaveData?.FossilStage ?? 1);
                     }
 
                     if (furniture != null)
@@ -361,6 +392,20 @@ public partial class MuseumSystem : Node
                         maxVisitors += baseVisitors + bonus;
                     }
                 }
+                else if (placed.Furniture is FossilExhibit fossil && fossil.Definition is FossilExhibitDefinition fossilDef)
+                {
+                    // Окаменелость из осколков: посетители пропорционально собранности (с округлением вверх)
+                    int full = fossilDef.Rarity switch
+                    {
+                        Rarity.Common => 1,
+                        Rarity.Uncommon => 3,
+                        Rarity.Rare => 6,
+                        Rarity.Epic => 9,
+                        Rarity.Legendary => 20,
+                        _ => 1
+                    };
+                    maxVisitors += (full * fossil.Stage + fossilDef.Stages - 1) / fossilDef.Stages;
+                }
             }
         }
 
@@ -375,15 +420,8 @@ public partial class MuseumSystem : Node
         Wallet.Instance.AddCoins(ticketPrice, playSound: false);
         QuestSystem.Instance.OnVisitorIncome(ticketPrice, 1);
         
-        // === Шанс получить билет на раскопки ===
-        float ticketChance = SkillSystem.Instance.GetModifier("ticket_drop_chance");
-        if (ticketChance > 0 && GD.Randf() < ticketChance)
-        {
-            // Пока просто логируем, позже добавим реальную систему билетов
-            GD.Print($"[Museum] 🎫 Посетитель дал билет на раскопки! (шанс: {ticketChance * 100}%)");
-            // TODO: InventorySystem.Instance.AddItem("digging_ticket", 1);
-        }
-        
+        // Билеты от посетителей — в Visitor.TryDropTicket (шанс от навыка «Шанс билета»)
+
         GD.Print($"[Museum] Посетитель вошел! +{ticketPrice} монет");
     }
 

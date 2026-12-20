@@ -213,60 +213,44 @@ public partial class Tile : Panel
         var location = GameData.GetLocation(locationId);
         if (location == null) return;
 
-        foreach (var entry in location.LootTable)
-        {
-            // Режим разработчика: кости выпадают в 5 раз чаще
-            float chance = entry.DropChance;
-            if (DevMode.Instance.HighDropChance && entry.Resource is FossilDefinition boneDef && boneDef.Type == ResourceType.Bone)
-            {
-                chance = Mathf.Min(1f, chance * 5f);
-            }
+        // Баланс находок — в LootRoller: находка в каждой пятой плитке,
+        // 25 % конкреции, 15 % ценности, 60 % кости
+        if (!LootRoller.NextTileHasFinding(locationId)) return;
+        var picked = LootRoller.PickFinding(location);
+        if (picked == null) return;
 
-            if (GD.Randf() < chance)
-            {
-                string resourceId = entry.Resource.Id;
-                int amount = 1;
-                
-                if (entry.Resource is MineralDefinition mineral)
-                {
-                    amount = GD.RandRange(mineral.MinDropAmount, mineral.MaxDropAmount);
-                }
-                
-                // Определяем, является ли это костью
-                bool isBone = entry.Resource is FossilDefinition fossil 
-                              && fossil.Type == ResourceType.Bone;
-                
-                // Определяем стадию обнаружения
-                TileStage revealedAt;
-                if (isBone)
-                {
-                    // Кости видны только на Dug1 или Dug2
-                    revealedAt = GD.Randf() < 0.5f ? TileStage.Dug1 : TileStage.Dug2;
-                }
-                else
-                {
-                    // Находки могут быть на любой стадии
-                    float roll = GD.Randf();
-                    if (roll < 0.33f)
-                        revealedAt = TileStage.Dug1;
-                    else if (roll < 0.66f)
-                        revealedAt = TileStage.Dug2;
-                    else
-                        revealedAt = TileStage.FullyDug;
-                }
-                
-                _loot = new TileLoot
-                {
-                    ResourceId = resourceId,
-                    Amount = amount,
-                    IsBone = isBone,
-                    RevealedAtStage = revealedAt,
-                    Collected = false
-                };
-                
-                return;
-            }
+        int amount = 1;
+        if (picked is MineralDefinition mineral)
+        {
+            amount = GD.RandRange(mineral.MinDropAmount, mineral.MaxDropAmount);
         }
+
+        bool isBone = picked is FossilDefinition fossil && fossil.Type == ResourceType.Bone;
+
+        // Стадия, на которой находку видно
+        TileStage revealedAt;
+        if (isBone)
+        {
+            // Кости видны только на Dug1 или Dug2
+            revealedAt = GD.Randf() < 0.5f ? TileStage.Dug1 : TileStage.Dug2;
+        }
+        else
+        {
+            // Остальные находки — на любой стадии
+            float roll = GD.Randf();
+            if (roll < 0.33f) revealedAt = TileStage.Dug1;
+            else if (roll < 0.66f) revealedAt = TileStage.Dug2;
+            else revealedAt = TileStage.FullyDug;
+        }
+
+        _loot = new TileLoot
+        {
+            ResourceId = picked.Id,
+            Amount = amount,
+            IsBone = isBone,
+            RevealedAtStage = revealedAt,
+            Collected = false
+        };
     }
 
     // ===== ЛОГИКА КОПАНИЯ =====
@@ -369,7 +353,12 @@ public partial class Tile : Panel
         string resourceId = _loot.ResourceId;
 
         _loot.WasNew = InventorySystem.Instance.AddItem(_loot.ResourceId, _loot.Amount);
-        if (_loot.WasNew) AudioManager.Instance?.Play("rare_find");
+        // Конкреция помнит, откуда её привезли: от этого зависит, чей осколок может быть внутри
+        if (GameData.GetResource(_loot.ResourceId) is ConcretionDefinition)
+            FossilExhibitSystem.RecordConcretionOrigin(_loot.ResourceId,
+                LocationSystem.Instance?.GetActiveDiggingLocationId(), _loot.Amount);
+        // Звук при каждом подборе (раньше звучал только для впервые найденных предметов)
+        AudioManager.Instance?.Play("rare_find");
         GD.Print($"[Tile] ✅ Собрана находка: {_loot.ResourceId} x{_loot.Amount}{(_loot.WasNew ? " (NEW)" : "")}");
 
         if (_loot.IsBone) QuestSystem.Instance.OnBoneExtracted(); // кость попала на склад
@@ -945,13 +934,16 @@ public partial class Tile : Panel
         }
     }
 
-        private async void UseExcavatorAsync()
+    private async void UseExcavatorAsync()
     {
-        bool success = await TryUseExcavator();
-        if (success)
-        {
+        // TryUseExcavator списывает монеты сразу, до первого await. Выбор
+        // экскаватора держится, пока хватает монет на следующую плитку, —
+        // раньше он снимался, когда первый экскаватор доезжал до конца, и
+        // сбрасывал выбор посреди серии тапов.
+        var task = TryUseExcavator();
+        if (Wallet.Instance.GetCoins() < ExcavatorCost)
             DiggingUI.Instance?.ClearSelection();
-        }
+        await task;
     }
 
     // ===== ГЕОМЕТРИЯ =====

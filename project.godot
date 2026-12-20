@@ -10,10 +10,14 @@ config_version=5
 
 [application]
 
-config/name="MuseumDig"
+config/name="Dino Museum: Dig & Collect"
 run/main_scene="uid://4d8mutgkaisi"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="DinoMuseum"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
-config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/image="res://assets/icon/boot_splash.png"
+config/icon="uid://qt4qenj8shat"
 
 [autoload]
 

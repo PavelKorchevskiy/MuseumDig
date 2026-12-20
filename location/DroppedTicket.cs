@@ -16,7 +16,32 @@ public partial class DroppedTicket : TextureButton
         CustomMinimumSize = new Vector2(64, 64);
 
         // Подписываемся на встроенный сигнал нажатия кнопки
-        Pressed += OnClicked;
+        Pressed += Collect;
+        AddToGroup(GroupName);
+        SetMeta("sfx", "none"); // звук даёт сам сбор (AudioManager)
+    }
+
+    public const string GroupName = "dropped_tickets";
+
+    /// <summary>Запас вокруг билета для пальца, мировые пиксели.</summary>
+    private const float TapTolerance = 14f;
+
+    /// <summary>
+    /// Билет под точкой мира (камера проверяет это до обработки тапа по
+    /// залу: тап по билету собирает его и не открывает меню витрины/скелета).
+    /// </summary>
+    public static DroppedTicket FindAt(SceneTree tree, Vector2 worldPoint)
+    {
+        if (tree == null) return null;
+        DroppedTicket best = null;
+        int bestZ = int.MinValue;
+        foreach (var node in tree.GetNodesInGroup(GroupName))
+        {
+            if (node is not DroppedTicket ticket || ticket.Disabled || !ticket.IsVisibleInTree()) continue;
+            if (!ticket.GetGlobalRect().Grow(TapTolerance).HasPoint(worldPoint)) continue;
+            if (ticket.ZIndex >= bestZ) { best = ticket; bestZ = ticket.ZIndex; }
+        }
+        return best;
     }
 
     public void Setup(string ticketId, Vector2 worldPosition)
@@ -49,15 +74,18 @@ public partial class DroppedTicket : TextureButton
              .SetTrans(Tween.TransitionType.Sine);
     }
 
-    private void OnClicked()
+    public void Collect()
     {
-        GD.Print($"[DroppedTicket] ✅ Клик успешен! Собираем: {_ticketId}");
+        // Повторный тап (камера и сама кнопка могут сработать на одно касание)
+        if (Disabled) return;
+        GD.Print($"[DroppedTicket] ✅ Собираем: {_ticketId}");
         
         // Отключаем кнопку, чтобы нельзя было кликнуть дважды
         Disabled = true;
         
         // Добавляем в инвентарь
         InventorySystem.Instance.AddItem(_ticketId, 1);
+        AudioManager.Instance?.Play("place", -2f);
         
         // Плавное исчезновение
         var tween = CreateTween();

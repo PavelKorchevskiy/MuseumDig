@@ -21,7 +21,16 @@ public partial class DigSiteBackground : Node
     private const int CampExtraTiles = 9;      // насколько дальше обычного рисуем фон в сторону лагеря
     private const float CampGroundMargin = 160f; // запас земли вокруг лагеря
 
-     public void Setup(Node2D parent, LocationDefinition location)
+    // Вокруг костра — обычная земля, без кустов и камней (радиус в клетках)
+    private const int FireClearRadius = 1;
+    private Vector2I _fireCell;
+
+    /// <summary>
+    /// coverRects — области мира, которые камера может показать (границы прокрутки с учётом
+    /// минимального зума, вид на лагерь в конце раскопок). Они целиком закрываются плитками,
+    /// чтобы за краем фона не было видно серой пустоты.
+    /// </summary>
+    public void Setup(Node2D parent, LocationDefinition location, IReadOnlyList<Rect2> coverRects = null)
     {
         _parent = parent;
         _tileSet = location.TileSet ?? "";
@@ -29,18 +38,41 @@ public partial class DigSiteBackground : Node
         int gridWidth = location.GridWidth;
         int gridHeight = location.GridHeight;
         _campRects = DigCamp.GetCampRects(gridWidth, gridHeight);
+        _fireCell = FindCellAt(DigCamp.GetFireGround(gridWidth, gridHeight), gridWidth, gridHeight);
+
+        // Диапазон клеток: обычная рамка + всё, что попадает в видимые камерой области
+        int minGX = -PaddingTiles, minGY = -PaddingTiles;
+        int maxGX = gridWidth + PaddingTiles + CampExtraTiles - 1;
+        int maxGY = gridHeight + PaddingTiles + CampExtraTiles - 1;
+        _coverRects.Clear();
+        if (coverRects != null)
+        {
+            foreach (var rect in coverRects)
+            {
+                var grown = rect.Grow(TileWidth / 2f); // запас в полплитки
+                _coverRects.Add(grown);
+                foreach (var corner in new[] { grown.Position, grown.End,
+                             new Vector2(grown.Position.X, grown.End.Y), new Vector2(grown.End.X, grown.Position.Y) })
+                {
+                    Vector2I cell = WorldToCell(corner);
+                    minGX = Math.Min(minGX, cell.X - 2); maxGX = Math.Max(maxGX, cell.X + 2);
+                    minGY = Math.Min(minGY, cell.Y - 2); maxGY = Math.Max(maxGY, cell.Y + 2);
+                }
+            }
+        }
 
         // Фоновые тайлы
-        for (int gx = -PaddingTiles; gx < gridWidth + PaddingTiles + CampExtraTiles; gx++)
+        for (int gx = minGX; gx <= maxGX; gx++)
         {
-            for (int gy = -PaddingTiles; gy < gridHeight + PaddingTiles + CampExtraTiles; gy++)
+            for (int gy = minGY; gy <= maxGY; gy++)
             {
                 if (gx >= 0 && gx < gridWidth && gy >= 0 && gy < gridHeight)
                     continue;
 
-                // Дальше обычной рамки — только земля вокруг лагеря
-                bool usual = gx < gridWidth + PaddingTiles && gy < gridHeight + PaddingTiles;
-                if (!usual && !NearCamp(gx, gy, CampGroundMargin))
+                // Обычная рамка вокруг поля, земля вокруг лагеря и всё, что может попасть в кадр
+                bool usual = gx >= -PaddingTiles && gy >= -PaddingTiles
+                             && gx < gridWidth + PaddingTiles && gy < gridHeight + PaddingTiles;
+                if (!usual && !NearCamp(gx, gy, CampGroundMargin) && !IsInCoverRects(gx, gy))
                     continue;
 
                 var bgTile = CreateBackgroundTile(gx, gy, gridWidth, gridHeight);
@@ -63,6 +95,26 @@ public partial class DigSiteBackground : Node
         AddCornerFences(gridWidth, gridHeight);
 
         AddVignette();
+    }
+
+    private readonly List<Rect2> _coverRects = new();
+
+    /// <summary>Картинка клетки (128x128 вокруг центра) задевает одну из видимых областей.</summary>
+    private bool IsInCoverRects(int gx, int gy)
+    {
+        var cellRect = new Rect2(CellCenter(gx, gy) - new Vector2(64f, 64f), new Vector2(128f, 128f));
+        foreach (var r in _coverRects)
+            if (r.Intersects(cellRect)) return true;
+        return false;
+    }
+
+    /// <summary>Клетка, в центр которой примерно попадает точка мира (обратная к CellCenter).</summary>
+    private static Vector2I WorldToCell(Vector2 world)
+    {
+        Vector2 p = world - AlignmentOffset;
+        float u = p.X / (TileWidth / 2f);                                     // gx - gy
+        float v = (p.Y + (128f - TileHeight) / 2f) / (TileHeight / 2f);       // gx + gy
+        return new Vector2I(Mathf.RoundToInt((u + v) / 2f), Mathf.RoundToInt((v - u) / 2f));
     }
 
     private Sprite2D CreateBackgroundTile(int gx, int gy, int gridWidth, int gridHeight)
@@ -93,7 +145,9 @@ public partial class DigSiteBackground : Node
         }
         else if (ring >= PaddingTiles - 1)
         {
-            sprite.Modulate = new Color(1f, 1f, 1f, 0.4f);
+            // Дальние клетки не прозрачные (иначе сквозь них виден серый фон), а чуть темнее;
+            // остальное затемнение к краям экрана даёт виньетка
+            sprite.Modulate = new Color(0.85f, 0.85f, 0.85f, 1f);
         }
         else if (ring == 1)
         {
@@ -156,6 +210,8 @@ public partial class DigSiteBackground : Node
         // Под деревом и под лагерем — ровная земля, а не тайл с кустами и камнями
         if (HasTreeAt(gx, gy, gridWidth, gridHeight)) return DigTileSet.Variant(_tileSet, "intact", hash);
         if (NearCamp(gx, gy, 0f)) return DigTileSet.Variant(_tileSet, "intact", hash);
+        if (Math.Max(Math.Abs(gx - _fireCell.X), Math.Abs(gy - _fireCell.Y)) <= FireClearRadius)
+            return DigTileSet.Variant(_tileSet, "intact", hash);
 
         // Вариант выбирается среди всех back_N, которые есть в наборе
         return DigTileSet.Variant(_tileSet, "back", hash);
@@ -190,6 +246,22 @@ public partial class DigSiteBackground : Node
     private static Vector2 CellCenter(int gx, int gy)
     {
         return new Vector2((gx - gy) * (TileWidth / 2f), (gx + gy) * (TileHeight / 2f) - (128f - TileHeight) / 2f) + AlignmentOffset;
+    }
+
+    /// <summary>Клетка, на верхней грани которой лежит точка (ближайшая по центру грани).</summary>
+    private static Vector2I FindCellAt(Vector2 point, int gridWidth, int gridHeight)
+    {
+        var best = new Vector2I(gridWidth, gridHeight);
+        float bestDist = float.MaxValue;
+        for (int gx = -PaddingTiles; gx < gridWidth + PaddingTiles + CampExtraTiles; gx++)
+            for (int gy = -PaddingTiles; gy < gridHeight + PaddingTiles + CampExtraTiles; gy++)
+            {
+                // Центр верхней грани: у тайла 128x128 со стенкой 40 px — на 20 px выше центра
+                Vector2 top = CellCenter(gx, gy) + new Vector2(0f, -20f);
+                float d = top.DistanceSquaredTo(point);
+                if (d < bestDist) { bestDist = d; best = new Vector2I(gx, gy); }
+            }
+        return best;
     }
 
     private bool NearCamp(int gx, int gy, float margin)

@@ -242,6 +242,12 @@ public class TutorialSystem
     /// <summary>Конкреция уже расколота (аммонит на руках или в витрине).</summary>
     private static bool AmmoniteObtained => HasAmmonite || AmmonitePlaced;
 
+    /// <summary>Окаменелость из осколков, которую показываем в обучении.</summary>
+    private const string TutorialFossilId = "trex_coprolite";
+
+    /// <summary>Вторая конкреция уже расколота — осколок копролита найден.</summary>
+    private static bool CoproliteShardObtained => FossilExhibitSystem.AnyShardFound(TutorialFossilId);
+
     // ---------- Зашитые находки ----------
 
     /// <summary>
@@ -253,7 +259,7 @@ public class TutorialSystem
     {
         "common_concretion",    // 1-я плитка: первая поездка
         "triceratops_skull",    // 2-я
-        null,                   // 3-я — пусто
+        "common_concretion",    // 3-я — вторая конкреция (в ней осколок копролита)
         "triceratops_body",     // 4-я
         "triceratops_tail"      // 5-я
     };
@@ -297,7 +303,11 @@ public class TutorialSystem
     /// <summary>Содержимое конкреции в основном обучении (null — обычный случайный бросок).</summary>
     public string GetScriptedConcretionContent()
     {
-        return Mode == TutorialMode.Main && !AmmoniteObtained ? "ammonite" : null;
+        if (Mode != TutorialMode.Main) return null;
+        if (!AmmoniteObtained) return "ammonite";
+        // Вторая конкреция (со второй поездки) — осколок копролита
+        if (!CoproliteShardObtained) return GameData.GetFossilExhibit(TutorialFossilId)?.ShardId;
+        return null;
     }
 
     // ---------- Шаги ----------
@@ -556,16 +566,25 @@ public class TutorialSystem
             // Пока извлекатель работает, цели нет и экран закрыт; когда кость
             // ляжет на плитку, на ней появится "окно"
             Id = "main_31", TextKey = "tutorial.main.31", Emotion = "explain",
-            TargetId = "dig.tile.finding", AllowTargetInput = true, RequiresDig = true,
+            TargetId = "dig.tile.bone_finding", AllowTargetInput = true, RequiresDig = true,
             Precondition = () => SkeletonProgressed || CanReachDig,
             IsDone = () => SkullAtLeast(BoneStage.Collected)
         });
         _mainSteps.Add(new TutorialStep
         {
-            Id = "main_32", TextKey = "tutorial.main.32",
+            // Третья плитка второй поездки — вторая конкреция (к ней вернёмся после трицератопса)
+            Id = "main_32", TextKey = "tutorial.main.32", Emotion = "happy",
             TapToContinue = true, RequiresDig = true,
             Precondition = () => SkeletonProgressed || CanReachDig,
-            IsDone = () => HasAllParts || SkeletonProgressed
+            IsDone = () => HasAllParts || SkeletonProgressed || CoproliteShardObtained
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            // Подобрать её; если уже подобрана — шаг пропускается
+            Id = "main_32b", TextKey = "tutorial.main.32b",
+            TargetId = "dig.tile.concretion_finding", AllowTargetInput = true, RequiresDig = true,
+            Precondition = () => SkeletonProgressed || CanReachDig,
+            IsDone = () => HasConcretion || CoproliteShardObtained || HasAllParts || SkeletonProgressed
         });
         _mainSteps.Add(new TutorialStep
         {
@@ -641,11 +660,75 @@ public class TutorialSystem
             TapToContinue = true,
             Precondition = () => InMuseum && SkeletonPlaced
         });
+
+        // ========== Глава 6б. Вторая конкреция: осколок копролита ==========
+        // После того как трицератопс выставлен.
+        // Если конкрецию со 2-й поездки не подобрали, шаги пропускаются сами (IsDone).
+        _mainSteps.Add(new TutorialStep
+        {
+            Id = "copro_1", TextKey = "tutorial.copro.1", Emotion = "happy",
+            TargetId = "bottom.inventory", AllowTargetInput = true,
+            Precondition = () => InMuseum,
+            IsDone = () => InventoryOpen || CoproliteShardObtained || !HasConcretion
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            Id = "copro_2", TextKey = "tutorial.main.13",
+            TargetId = "inventory.tab.concretions", AllowTargetInput = true,
+            Precondition = () => InMuseum,
+            IsDone = () => CoproliteShardObtained || !HasConcretion || ConcretionOpeningUI.Current != null
+                           || InventoryTabOpen("Concretions")
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            Id = "copro_3", TextKey = "tutorial.main.14",
+            TargetId = "inventory.concretion_open.common_concretion", AllowTargetInput = true,
+            Precondition = () => InMuseum,
+            IsDone = () => CoproliteShardObtained || !HasConcretion || ConcretionOpeningUI.Current != null
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            Id = "copro_4", TextKey = "tutorial.main.15",
+            TargetId = "concretion.hit", AllowTargetInput = true,
+            Precondition = () => InMuseum,
+            IsDone = () => CoproliteShardObtained || (!HasConcretion && ConcretionOpeningUI.Current == null)
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            // Шутка про тираннозавра
+            Id = "copro_5", TextKey = "tutorial.copro.2", Emotion = "happy",
+            TapToContinue = true,
+            Precondition = () => InMuseum,
+            IsDone = () => !CoproliteShardObtained
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            // Показываем вкладку осколков
+            Id = "copro_6", TextKey = "tutorial.copro.3", Emotion = "explain",
+            TargetId = "inventory.tab.shards", AllowTargetInput = true,
+            Precondition = () => InMuseum,
+            OnEnter = () =>
+            {
+                if (ConcretionOpeningUI.Current != null && GodotObject.IsInstanceValid(ConcretionOpeningUI.Current))
+                    ConcretionOpeningUI.Current.ForceClose();
+                if (CoproliteShardObtained) InventoryUI.Instance?.ShowConcretionsGroup();
+            },
+            IsDone = () => !CoproliteShardObtained || InventoryTabOpen("Shards")
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            Id = "copro_7", TextKey = "tutorial.copro.4", Emotion = "explain",
+            TapToContinue = true,
+            Precondition = () => InMuseum,
+            IsDone = () => !CoproliteShardObtained
+        });
+
         _mainSteps.Add(new TutorialStep
         {
             Id = "main_40a", TextKey = "tutorial.main.40", Emotion = "explain",
             TargetId = "bottom.shop", AllowTargetInput = true,
             Precondition = () => InMuseum,
+            OnEnter = () => { if (InventoryUI.Instance != null) InventoryUI.Instance.Visible = false; },
             IsDone = () => ShopOpen
         });
         _mainSteps.Add(new TutorialStep
@@ -655,6 +738,13 @@ public class TutorialSystem
             TargetId = "shop.tab.tickets", AllowTargetInput = true,
             Precondition = () => InMuseum,
             IsDone = () => ShopOpen && MuseumShopUI.Current.IsTicketsTabOpen
+        });
+        _mainSteps.Add(new TutorialStep
+        {
+            // Билеты могут дарить посетители — за навык в дереве талантов
+            Id = "main_40c", TextKey = "tutorial.main.40c", Emotion = "explain",
+            TapToContinue = true,
+            Precondition = () => InMuseum
         });
         _mainSteps.Add(new TutorialStep
         {
